@@ -5,6 +5,7 @@ import (
 	"crypto/tls"
 	"encoding/binary"
 	"io"
+	"log/slog"
 
 	"github.com/google/uuid"
 	"github.com/quic-go/quic-go"
@@ -217,6 +218,7 @@ func InitializeQuicListener(port string, config *quic.Config) *quic.Listener {
 		config,
 	)
 	if err != nil {
+		slog.Error("Quic listener failed to start", "error", err.Error())
 		panic(err)
 	}
 
@@ -226,19 +228,38 @@ func InitializeQuicListener(port string, config *quic.Config) *quic.Listener {
 func ListenAndServe(listener *quic.Listener, handler *OCPHandler, middlewares []Middleware) error {
 	for {
 		conn, err := listener.Accept(context.Background())
+		if err != nil {
+			return err
+		}
 
 		go handleConnection(conn, handler, middlewares)
-		return err
 	}
 }
 
 func handleConnection(conn *quic.Conn, handler *OCPHandler, middlewares []Middleware) {
-	defer conn.CloseWithError(0, "connection closed")
-
 	for {
 		stream, err := conn.AcceptStream(context.Background())
 		if err != nil {
-			return
+			if conn.Context().Err() != nil {
+				cause := context.Cause(conn.Context())
+				closeErr := conn.CloseWithError(1, cause.Error())
+
+				if closeErr != nil {
+					slog.Error("Failed to close QUIC connection",
+						"close_error", closeErr.Error(),
+					)
+					return
+				}
+
+				slog.Error("QUIC connection closed",
+					"accept_error", err,
+					"connection_cause", cause,
+				)
+				return
+			}
+
+			slog.Error("Failed to accept stream", "error", err.Error())
+			continue
 		}
 
 		go handleStream(stream, handler, middlewares)
@@ -246,8 +267,6 @@ func handleConnection(conn *quic.Conn, handler *OCPHandler, middlewares []Middle
 }
 
 func handleStream(stream *quic.Stream, handler *OCPHandler, middlewares []Middleware) {
-	defer stream.Close()
-
 	headerBuffer := make([]byte, TotalHeaderLengthBytes)
 
 	_, err := io.ReadFull(stream, headerBuffer)
@@ -282,4 +301,9 @@ func handleStream(stream *quic.Stream, handler *OCPHandler, middlewares []Middle
 	}
 
 	writeOCPResponse(stream, 0, ocpResponse)
+
+	err = stream.Close()
+	if err != nil {
+		slog.Error("Failed to close stream", "error", err.Error())
+	}
 }
