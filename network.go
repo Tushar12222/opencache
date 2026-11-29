@@ -194,8 +194,8 @@ func loadCertificate(certFile string, keyFile string) (tls.Certificate, error) {
 }
 
 const (
-	certFilePath = ""
-	keyFilePath  = ""
+	certFilePath = "server.crt"
+	keyFilePath  = "server.key"
 )
 
 func InitializeQuicListener(port string, config *quic.Config) *quic.Listener {
