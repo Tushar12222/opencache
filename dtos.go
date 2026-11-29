@@ -108,7 +108,7 @@ func (body PatchKeyRequest) Validate() *OCPError {
 		panic(errors.New("key cannot be empty"))
 	}
 
-	if (body.ValueBytes == nil || len(body.ValueBytes) == 0) && body.Expiry < 0 {
+	if (len(body.ValueBytes) == 0) && body.Expiry < 0 {
 		errs["value"] = "value cannot be nil or empty"
 		errs["exp"] = "exp cannot be less than zero"
 	} else if body.Expiry < 0 {

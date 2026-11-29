@@ -4,12 +4,8 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"io"
 	"log/slog"
-	"net/http"
-	"strconv"
-	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -56,15 +52,6 @@ func FormatError(err any) error {
 	return e
 }
 
-func writeErrorResponse(w http.ResponseWriter, status int, errMsg string) {
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(status)
-	_, err := w.Write([]byte(errMsg))
-	if err != nil {
-		panic(err)
-	}
-}
-
 func appendVersionToBuffer(buf *[]byte) {
 	(*buf) = append((*buf), CurrentVersion)
 }
@@ -91,54 +78,6 @@ func writeOCPErrorResponse(w *quic.Stream, errCode uint8) {
 	if err != nil {
 		panic(err)
 	}
-}
-
-func parseDecodeError(err error) *BadRequestError {
-	fields := make(map[string]string)
-
-	var typeErr *json.UnmarshalTypeError
-	var syntaxErr *json.SyntaxError
-	switch {
-	case errors.Is(err, io.EOF):
-		fields["body"] = "request body is required"
-	case errors.As(err, &typeErr):
-		field := typeErr.Field
-		if field == "" {
-			field = "body"
-		}
-		fields[field] = fmt.Sprintf("expected %s, got %s", typeErr.Type.String(), typeErr.Value)
-	case errors.As(err, &syntaxErr):
-		fields["body"] = fmt.Sprintf("malformed JSON at byte %d", syntaxErr.Offset)
-	default:
-		if unknownField, ok := unknownJSONField(err.Error()); ok {
-			fields[unknownField] = "unknown field"
-		} else {
-			fields["body"] = "invalid JSON request body"
-		}
-	}
-
-	if len(fields) > 0 {
-		return &BadRequestError{
-			Message: "invalid request body",
-			Fields:  fields,
-		}
-	}
-
-	return nil
-}
-
-func unknownJSONField(errMsg string) (string, bool) {
-	const prefix = "json: unknown field "
-	quotedField, ok := strings.CutPrefix(errMsg, prefix)
-	if !ok {
-		return "", false
-	}
-
-	field, err := strconv.Unquote(quotedField)
-	if err != nil {
-		return "", false
-	}
-	return field, true
 }
 
 func parseErrorToOCPError(err error) *OCPError {
@@ -177,25 +116,6 @@ func writeOCPResponse(w *quic.Stream, status int, resBody *OCPResponseBody) {
 	if err != nil {
 		panic(err)
 	}
-}
-
-func writeResponse[responseBody ResponseBody](w http.ResponseWriter, status int, resBody responseBody) {
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(status)
-	err := json.NewEncoder(w).Encode(resBody)
-	if err != nil {
-		panic(err)
-	}
-}
-
-func mustGenerateUUIDV7(
-	generate func() (uuid.UUID, error),
-) string {
-	uuid, err := generate()
-	if err != nil {
-		panic(err)
-	}
-	return uuid.String()
 }
 
 func JSONEncoder(data any) ([]byte, error) {
