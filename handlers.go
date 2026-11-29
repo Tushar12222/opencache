@@ -1,79 +1,147 @@
 package main
 
 import (
-	"net/http"
+	"github.com/quic-go/quic-go"
 )
 
-type Handler struct {
+type OCPHandler struct {
 	Service *Service
 }
 
-func newHandler() *Handler {
+func newOCPHandler() *OCPHandler {
 	cache := NewCache()
 	service := NewService(cache)
-	return &Handler{
+	return &OCPHandler{
 		Service: service,
 	}
 }
 
-func (handler *Handler) handleKeyExistsRequest(w http.ResponseWriter, r *http.Request) {
-	key := r.PathValue("key")
+func (handler *OCPHandler) handleOCPKeyExists(w *quic.Stream, r *OCPRequest) (*OCPResponseBody, *OCPError) {
+	key := r.Key
+	request := KeyExistsRequest{Key: key}
+	if err := request.Validate(); err != nil {
+		return &OCPResponseBody{}, err
+	}
 	exists := handler.Service.keyExists(key)
-	writeResponse(w, http.StatusOK, GetKeyResponse{Message: "key retrieved successfully", Data: map[string]any{
-		"value": exists,
-	}})
+
+	var valueBytes []byte
+
+	if exists {
+		valueBytes = []byte{0x01}
+	} else {
+		valueBytes = []byte{0x00}
+	}
+
+	existsResponseBody, err := toOCPResponseBody(1, 1, valueBytes, nil)
+	if err != nil {
+		return &OCPResponseBody{}, err
+	}
+
+	return existsResponseBody, nil
 }
 
-func (handler *Handler) handleGetKeyRequest(w http.ResponseWriter, r *http.Request) {
-	key := r.PathValue("key")
-	value, err := handler.Service.getKey(key)
-	if err != nil {
-		writeErrorResponse(w, http.StatusNotFound, err.Error())
-		return
+func (handler *OCPHandler) handleOCPGetKey(w *quic.Stream, r *OCPRequest) (*OCPResponseBody, *OCPError) {
+	key := r.Key
+	request := GetKeyRequest{Key: key}
+	if err := request.Validate(); err != nil {
+		return &OCPResponseBody{}, err
 	}
-	writeResponse(w, http.StatusOK, GetKeyResponse{Message: "key retrieved successfully", Data: map[string]any{
-		"value": value,
-	}})
+	valueType, valueBytes, expiration, err := handler.Service.getKey(key)
+	if err != nil {
+		return &OCPResponseBody{}, err
+	}
+
+	if expiration == nil {
+		getResponseBody, err := toOCPResponseBody(valueType, uint32(len(valueBytes)), valueBytes, nil)
+		if err != nil {
+			return &OCPResponseBody{}, err
+		}
+
+		return getResponseBody, nil
+	}
+
+	getResponseBody, error := toOCPResponseBody(valueType, uint32(len(valueBytes)), valueBytes, expiration)
+	if error != nil {
+		return &OCPResponseBody{}, err
+	}
+
+	return getResponseBody, nil
 }
 
-func (handler *Handler) handlePostKeyRequest(w http.ResponseWriter, r *http.Request) {
-	key := r.PathValue("key")
-	body := r.Body
-	decodedBody, err := JSONDecoder[PostKeyRequest](&body)
-	if err != nil {
-		writeErrorResponse(w, http.StatusBadRequest, err.Error())
-		return
+func (handler *OCPHandler) handleOCPPostKey(w *quic.Stream, r *OCPRequest) (*OCPResponseBody, *OCPError) {
+	key := r.Key
+
+	postRequest := PostKeyRequest{
+		r.Key,
+		r.ValueType,
+		r.ValueBytes,
+		r.Expiry,
 	}
-	err = handler.Service.addKey(key, decodedBody.Value)
-	if err != nil {
-		writeErrorResponse(w, http.StatusConflict, err.Error())
-		return
+
+	if err := postRequest.Validate(); err != nil {
+		return &OCPResponseBody{}, err
 	}
-	writeResponse(w, http.StatusCreated, PostKeyResponse{Message: "key added successfully"})
+
+	err := handler.Service.addKey(key, postRequest.ValueType, postRequest.ValueBytes, postRequest.Expiry)
+	if err != nil {
+		return &OCPResponseBody{}, err
+	}
+
+	return nil, nil
 }
 
-func (handler *Handler) handlePatchKeyRequest(w http.ResponseWriter, r *http.Request) {
-	key := r.PathValue("key")
-	body := r.Body
-	decodedBody, err := JSONDecoder[PatchKeyRequest](&body)
-	if err != nil {
-		writeErrorResponse(w, http.StatusBadRequest, err.Error())
-		return
+func (handler *OCPHandler) handleOCPPatchKey(w *quic.Stream, r *OCPRequest) (*OCPResponseBody, *OCPError) {
+	key := r.Key
+
+	patchRequest := PatchKeyRequest{
+		Key:        r.Key,
+		ValueType:  r.ValueType,
+		ValueBytes: r.ValueBytes,
+		Expiry:     r.Expiry,
 	}
-	err = handler.Service.putKey(key, decodedBody.Value)
-	if err != nil {
-		writeErrorResponse(w, http.StatusNotFound, err.Error())
-		return
+
+	if err := patchRequest.Validate(); err != nil {
+		return &OCPResponseBody{}, err
 	}
-	writeResponse(w, http.StatusOK, PatchKeyResponse{Message: "key updated successfully"})
+
+	err := handler.Service.putKey(key, patchRequest.ValueType, patchRequest.ValueBytes, patchRequest.Expiry)
+	if err != nil {
+		return &OCPResponseBody{}, err
+	}
+
+	return nil, nil
 }
 
-func (handler *Handler) handleDeleteKeyRequest(w http.ResponseWriter, r *http.Request) {
-	key := r.PathValue("key")
+func (handler *OCPHandler) handleOCPDeleteKey(w *quic.Stream, r *OCPRequest) (*OCPResponseBody, *OCPError) {
+	key := r.Key
+	request := DeleteKeyRequest{Key: key}
+	if err := request.Validate(); err != nil {
+		return &OCPResponseBody{}, err
+	}
 	err := handler.Service.deleteKey(key)
 	if err != nil {
-		writeErrorResponse(w, http.StatusNotFound, err.Error())
-		return
+		return &OCPResponseBody{}, err
 	}
-	writeResponse(w, http.StatusOK, DeleteKeyResponse{Message: "key deleted successfully"})
+
+	return nil, nil
+}
+
+func (handler *OCPHandler) handleOCPRequest(w *quic.Stream, request *OCPRequest) (*OCPResponseBody, *OCPError) {
+	var responseBody *OCPResponseBody
+	var err *OCPError
+
+	switch request.Command {
+	case PatchCommand:
+		responseBody, err = handler.handleOCPPatchKey(w, request)
+	case GetCommand:
+		responseBody, err = handler.handleOCPGetKey(w, request)
+	case PostCommand:
+		responseBody, err = handler.handleOCPPostKey(w, request)
+	case DeleteCommand:
+		responseBody, err = handler.handleOCPDeleteKey(w, request)
+	case ExistsCommand:
+		responseBody, err = handler.handleOCPKeyExists(w, request)
+	}
+
+	return responseBody, err
 }

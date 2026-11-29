@@ -1,36 +1,31 @@
 package main
 
 import (
-	"fmt"
-	"net/http"
+	"log/slog"
 	"strconv"
-	"time"
-)
-
-var (
-	ServerPort   = 8080
-	ReadTimeout  = 5 * time.Second
-	WriteTimeout = 10 * time.Second
-	IdleTimeout  = 120 * time.Second
 )
 
 func main() {
-	mux := http.NewServeMux()
+	stop := InitializeGlobalContext()
+	defer stop()
 
-	RegisterRoutes(mux)
+	handler := InitProductionLogger()
+	defer handler.Shutdown()
 
-	globalWrappedMux := PanicRecoveryMiddleware(RequestIDMiddleware(LoggingMiddleware(mux)))
+	quicListener := InitializeQuicListener(":"+strconv.Itoa(ServerPort), nil)
+	quicHandler := newOCPHandler()
+	StartCronJob(quicHandler.Service.cache, GetGlobalContext(), removeDeadKeysThread)
 
-	server := &http.Server{
-		Addr:         ":" + strconv.Itoa(ServerPort),
-		Handler:      globalWrappedMux,
-		ReadTimeout:  ReadTimeout,
-		WriteTimeout: WriteTimeout,
-		IdleTimeout:  IdleTimeout,
-	}
+	serverErr := make(chan error, 1)
 
-	fmt.Println("Server running on port", ServerPort)
-	if err := server.ListenAndServe(); err != nil && err != http.ErrServerClosed {
-		panic(err)
-	}
+	go func() {
+		slog.Info("Server running",
+			slog.Int("port_number", ServerPort))
+		serverErr <- ListenAndServe(quicListener, quicHandler, nil)
+	}()
+
+	ListenForInterrupt(serverErr)
+	cancel := CleanUp(quicListener)
+	defer cancel()
+	slog.Info("Server shutdown successfully")
 }

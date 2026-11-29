@@ -1,5 +1,9 @@
 package main
 
+import (
+	"time"
+)
+
 type Service struct {
 	cache *Cache
 }
@@ -10,22 +14,74 @@ func NewService(cache *Cache) *Service {
 	}
 }
 
-func (service *Service) keyExists(key any) bool {
-	return service.cache.keyExists(key)
+func (service *Service) keyExists(key string) bool {
+	now := time.Now().UTC()
+	return service.cache.keyExists(key, now)
 }
 
-func (service *Service) getKey(key any) (any, error) {
-	return service.cache.getKey(key)
+func (service *Service) getKey(key string) (byte, []byte, *time.Time, *OCPError) {
+	now := time.Now().UTC()
+	valueType, valueBytes, expiry, err := service.cache.getKey(key, now)
+	if err != nil {
+		ocpError := parseErrorToOCPError(err)
+		return 0, []byte{}, nil, ocpError
+	}
+
+	return valueType, valueBytes, expiry, nil
 }
 
-func (service *Service) addKey(key any, value any) error {
-	return service.cache.addKey(key, value)
+func (service *Service) addKey(key string, valueType byte, valueBytes []byte, exp int) *OCPError {
+	var expiration *time.Time
+	var now time.Time
+	if exp != 0 {
+		now = time.Now().UTC()
+		expirationTime := now.Add(time.Duration(exp) * time.Millisecond)
+		expiration = &expirationTime
+	}
+
+	if now.IsZero() {
+		now = time.Now().UTC()
+	}
+
+	err := service.cache.addKey(key, valueType, valueBytes, now, expiration)
+	if err != nil {
+		ocpError := parseErrorToOCPError(err)
+		return ocpError
+	}
+
+	return nil
 }
 
-func (service *Service) putKey(key any, value any) error {
-	return service.cache.putKey(key, value)
+func (service *Service) putKey(key string, valueType byte, valueBytes []byte, exp int) *OCPError {
+	var expiration *time.Time
+	var now time.Time
+	if exp != 0 {
+		now := time.Now().UTC()
+		expirationTime := now.Add(time.Duration(exp) * time.Millisecond)
+		expiration = &expirationTime
+	}
+
+	if now.IsZero() {
+		now = time.Now().UTC()
+	}
+
+	err := service.cache.putKey(key, valueType, valueBytes, now, expiration)
+	if err != nil {
+		ocpError := parseErrorToOCPError(err)
+		return ocpError
+	}
+
+	return nil
 }
 
-func (service *Service) deleteKey(key any) error {
-	return service.cache.deleteKey(key)
+func (service *Service) deleteKey(key string) *OCPError {
+	now := time.Now().UTC()
+
+	err := service.cache.deleteKey(key, now)
+	if err != nil {
+		ocpError := parseErrorToOCPError(err)
+		return ocpError
+	}
+
+	return nil
 }
