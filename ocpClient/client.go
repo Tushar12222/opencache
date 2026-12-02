@@ -7,17 +7,19 @@ import (
 	"crypto/x509"
 	"fmt"
 	"os"
+	"strconv"
 	"time"
 
+	main "github.com/Tushar12222/opencache"
 	"github.com/quic-go/quic-go"
 )
 
 type Client struct {
 	ip   string
-	port uint
+	port int
 }
 
-func NewClient(ip string, port uint) *Client {
+func NewClient(ip string, port int) *Client {
 	return &Client{
 		ip:   ip,
 		port: port,
@@ -45,7 +47,12 @@ func getTLSConfig() *tls.Config {
 	return tlsConfig
 }
 
-func (client *Client) SendRequest() {
+func getServerAddress(ip string, port int) string {
+	portNumber := strconv.Itoa(port)
+	return fmt.Sprintf("%s:%s", ip, portNumber)
+}
+
+func (client *Client) SendRequest(req main.OCPRequest) {
 	ctx, cancel := context.WithTimeout(
 		context.Background(),
 		5*time.Second,
@@ -54,7 +61,7 @@ func (client *Client) SendRequest() {
 
 	conn, err := quic.DialAddr(
 		ctx,
-		"192.168.1.100:4242",
+		getServerAddress(client.ip, int(client.port)),
 		getTLSConfig(),
 		nil,
 	)
