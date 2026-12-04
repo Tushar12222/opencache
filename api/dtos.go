@@ -3,6 +3,8 @@ package api
 import (
 	"errors"
 	"time"
+
+	"github.com/Tushar12222/opencache/ocp"
 )
 
 type GetKeyRequest struct {
@@ -60,11 +62,11 @@ type OCPResponseBody struct {
 	Expiration  *time.Time
 }
 
-func toOCPResponseBody(valueType byte, valueLength uint32, valueBytes []byte, expiration *time.Time) (*OCPResponseBody, *OCPError) {
+func toOCPResponseBody(valueType byte, valueLength uint32, valueBytes []byte, expiration *time.Time) (*OCPResponseBody, *ocp.OCPError) {
 	l := uint32(len(valueBytes))
 
 	if l > valueLength {
-		return &OCPResponseBody{}, &OCPError{InternalServerOCPError}
+		return &OCPResponseBody{}, &ocp.OCPError{OcpErrorType: ocp.InternalServerOCPError}
 	}
 
 	return &OCPResponseBody{
@@ -75,7 +77,7 @@ func toOCPResponseBody(valueType byte, valueLength uint32, valueBytes []byte, ex
 	}, nil
 }
 
-func (body PostKeyRequest) Validate() *OCPError {
+func (body PostKeyRequest) Validate() *ocp.OCPError {
 	errs := make(map[string]string)
 
 	if body.Key == "" {
@@ -95,13 +97,13 @@ func (body PostKeyRequest) Validate() *OCPError {
 	}
 
 	if len(errs) > 0 {
-		return &OCPError{ocpErrorType: BadRequestOCPError}
+		return &ocp.OCPError{OcpErrorType: ocp.BadRequestOCPError}
 	}
 
 	return nil
 }
 
-func (body PatchKeyRequest) Validate() *OCPError {
+func (body PatchKeyRequest) Validate() *ocp.OCPError {
 	errs := make(map[string]string)
 
 	if body.Key == "" {
@@ -116,13 +118,13 @@ func (body PatchKeyRequest) Validate() *OCPError {
 	}
 
 	if len(errs) > 0 {
-		return &OCPError{ocpErrorType: BadRequestOCPError}
+		return &ocp.OCPError{OcpErrorType: ocp.BadRequestOCPError}
 	}
 
 	return nil
 }
 
-func (body GetKeyRequest) Validate() *OCPError {
+func (body GetKeyRequest) Validate() *ocp.OCPError {
 	if body.Key == "" {
 		panic(errors.New("key cannot be empty"))
 	}
@@ -130,7 +132,7 @@ func (body GetKeyRequest) Validate() *OCPError {
 	return nil
 }
 
-func (body DeleteKeyRequest) Validate() *OCPError {
+func (body DeleteKeyRequest) Validate() *ocp.OCPError {
 	if body.Key == "" {
 		panic(errors.New("key cannot be empty"))
 	}
@@ -138,7 +140,7 @@ func (body DeleteKeyRequest) Validate() *OCPError {
 	return nil
 }
 
-func (body KeyExistsRequest) Validate() *OCPError {
+func (body KeyExistsRequest) Validate() *ocp.OCPError {
 	if body.Key == "" {
 		panic(errors.New("key cannot be empty"))
 	}

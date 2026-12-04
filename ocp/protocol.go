@@ -81,7 +81,7 @@ type OCPResponse struct {
 }
 
 type OCPError struct {
-	ocpErrorType OCPErrorType
+	OcpErrorType OCPErrorType
 }
 
 type OCPErrorType uint8
@@ -119,7 +119,7 @@ func parseHeaderBytes(data []byte) (*OCPRequestHeader, *OCPError) {
 	index = index + RequestIdBytesSize
 	requestId, err := uuid.FromBytes(requestIdBytes)
 	if err != nil {
-		return &OCPRequestHeader{}, &OCPError{ocpErrorType: InvalidHeadersOCPError}
+		return &OCPRequestHeader{}, &OCPError{OcpErrorType: InvalidHeadersOCPError}
 	}
 	parsedRequestId := requestId.String()
 
@@ -131,7 +131,7 @@ func parseHeaderBytes(data []byte) (*OCPRequestHeader, *OCPError) {
 
 	version := uint8(versionByte)
 	if version != CurrentVersion {
-		return &OCPRequestHeader{}, &OCPError{ocpErrorType: InvalidHeadersOCPError}
+		return &OCPRequestHeader{}, &OCPError{OcpErrorType: InvalidHeadersOCPError}
 	}
 
 	parsedCommand := int8(commandByte)
