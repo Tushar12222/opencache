@@ -1,4 +1,4 @@
-package lib
+package utils
 
 import (
 	"context"
@@ -68,7 +68,7 @@ func appendResponseTypeToBuffer(buf *[]byte, responseType uint8) {
 	(*buf) = append((*buf), responseType)
 }
 
-func writeOCPErrorResponse(w *quic.Stream, errCode uint8) {
+func WriteOCPErrorResponse(w *quic.Stream, errCode uint8) {
 	errorBuffer := make([]byte, 3)
 	appendVersionToBuffer(&errorBuffer)
 	appendStatusToBuffer(&errorBuffer, 1)
@@ -93,7 +93,7 @@ func parseErrorToOCPError(err error) *OCPError {
 }
 
 // nil resBody = only acknowledge else send value
-func writeOCPResponse(w *quic.Stream, status int, resBody *OCPResponseBody) {
+func WriteOCPResponse(w *quic.Stream, status int, resBody *OCPResponseBody) {
 	var responseBuffer []byte
 
 	if resBody == nil {

@@ -2,13 +2,15 @@ package api
 
 import (
 	"time"
+
+	"github.com/Tushar12222/opencache/domain"
 )
 
 type Service struct {
-	cache *Cache
+	cache *domain.Cache
 }
 
-func NewService(cache *Cache) *Service {
+func NewService(cache *domain.Cache) *Service {
 	return &Service{
 		cache: cache,
 	}

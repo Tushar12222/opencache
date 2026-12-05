@@ -1,6 +1,8 @@
 package api
 
 import (
+	"github.com/Tushar12222/opencache/domain"
+	"github.com/Tushar12222/opencache/ocp"
 	"github.com/quic-go/quic-go"
 )
 
@@ -9,14 +11,14 @@ type OCPHandler struct {
 }
 
 func newOCPHandler() *OCPHandler {
-	cache := NewCache()
+	cache := domain.NewCache()
 	service := NewService(cache)
 	return &OCPHandler{
 		Service: service,
 	}
 }
 
-func (handler *OCPHandler) handleOCPKeyExists(w *quic.Stream, r *OCPRequest) (*OCPResponseBody, *OCPError) {
+func (handler *OCPHandler) handleOCPKeyExists(w *quic.Stream, r *ocp.OCPRequest) (*OCPResponseBody, *ocp.OCPError) {
 	key := r.Key
 	request := KeyExistsRequest{Key: key}
 	if err := request.Validate(); err != nil {
@@ -40,7 +42,7 @@ func (handler *OCPHandler) handleOCPKeyExists(w *quic.Stream, r *OCPRequest) (*O
 	return existsResponseBody, nil
 }
 
-func (handler *OCPHandler) handleOCPGetKey(w *quic.Stream, r *OCPRequest) (*OCPResponseBody, *OCPError) {
+func (handler *OCPHandler) handleOCPGetKey(w *quic.Stream, r *ocp.OCPRequest) (*OCPResponseBody, *ocp.OCPError) {
 	key := r.Key
 	request := GetKeyRequest{Key: key}
 	if err := request.Validate(); err != nil {
@@ -68,7 +70,7 @@ func (handler *OCPHandler) handleOCPGetKey(w *quic.Stream, r *OCPRequest) (*OCPR
 	return getResponseBody, nil
 }
 
-func (handler *OCPHandler) handleOCPPostKey(w *quic.Stream, r *OCPRequest) (*OCPResponseBody, *OCPError) {
+func (handler *OCPHandler) handleOCPPostKey(w *quic.Stream, r *ocp.OCPRequest) (*OCPResponseBody, *ocp.OCPError) {
 	key := r.Key
 
 	postRequest := PostKeyRequest{
@@ -90,7 +92,7 @@ func (handler *OCPHandler) handleOCPPostKey(w *quic.Stream, r *OCPRequest) (*OCP
 	return nil, nil
 }
 
-func (handler *OCPHandler) handleOCPPatchKey(w *quic.Stream, r *OCPRequest) (*OCPResponseBody, *OCPError) {
+func (handler *OCPHandler) handleOCPPatchKey(w *quic.Stream, r *ocp.OCPRequest) (*OCPResponseBody, *ocp.OCPError) {
 	key := r.Key
 
 	patchRequest := PatchKeyRequest{
@@ -112,7 +114,7 @@ func (handler *OCPHandler) handleOCPPatchKey(w *quic.Stream, r *OCPRequest) (*OC
 	return nil, nil
 }
 
-func (handler *OCPHandler) handleOCPDeleteKey(w *quic.Stream, r *OCPRequest) (*OCPResponseBody, *OCPError) {
+func (handler *OCPHandler) handleOCPDeleteKey(w *quic.Stream, r *ocp.OCPRequest) (*OCPResponseBody, *ocp.OCPError) {
 	key := r.Key
 	request := DeleteKeyRequest{Key: key}
 	if err := request.Validate(); err != nil {
@@ -126,20 +128,20 @@ func (handler *OCPHandler) handleOCPDeleteKey(w *quic.Stream, r *OCPRequest) (*O
 	return nil, nil
 }
 
-func (handler *OCPHandler) handleOCPRequest(w *quic.Stream, request *OCPRequest) (*OCPResponseBody, *OCPError) {
+func (handler *OCPHandler) handleOCPRequest(w *quic.Stream, request *ocp.OCPRequest) (*OCPResponseBody, *ocp.OCPError) {
 	var responseBody *OCPResponseBody
-	var err *OCPError
+	var err *ocp.OCPError
 
 	switch request.Command {
-	case PatchCommand:
+	case ocp.PatchCommand:
 		responseBody, err = handler.handleOCPPatchKey(w, request)
-	case GetCommand:
+	case ocp.GetCommand:
 		responseBody, err = handler.handleOCPGetKey(w, request)
-	case PostCommand:
+	case ocp.PostCommand:
 		responseBody, err = handler.handleOCPPostKey(w, request)
-	case DeleteCommand:
+	case ocp.DeleteCommand:
 		responseBody, err = handler.handleOCPDeleteKey(w, request)
-	case ExistsCommand:
+	case ocp.ExistsCommand:
 		responseBody, err = handler.handleOCPKeyExists(w, request)
 	}
 

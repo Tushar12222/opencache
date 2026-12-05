@@ -10,6 +10,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/Tushar12222/opencache/domain"
 	"github.com/quic-go/quic-go"
 )
 
@@ -63,6 +64,6 @@ func ListenForInterrupt(serverErr chan error) {
 	}
 }
 
-func StartCronJob(cache *Cache, context context.Context, removeExpiredKeyCron func(*Cache, context.Context)) {
+func StartCronJob(cache *domain.Cache, context context.Context, removeExpiredKeyCron func(*domain.Cache, context.Context)) {
 	go removeExpiredKeyCron(cache, context)
 }

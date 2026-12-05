@@ -4,27 +4,29 @@ import (
 	"log/slog"
 	"time"
 
+	"github.com/Tushar12222/opencache/ocp"
+	"github.com/Tushar12222/opencache/utils"
 	"github.com/google/uuid"
 	"github.com/quic-go/quic-go"
 )
 
-type Middleware func(*quic.Stream, *OCPHandler, *OCPRequest) (*OCPResponseBody, *OCPError)
+type Middleware func(*quic.Stream, *OCPHandler, *ocp.OCPRequest) (*OCPResponseBody, *ocp.OCPError)
 
-func extractRequestID(r *OCPRequest) string {
+func extractRequestID(r *ocp.OCPRequest) string {
 	requestID := r.RequestID
 	return requestID
 }
 
-func validateRequestID(requestID string) *OCPError {
+func validateRequestID(requestID string) *ocp.OCPError {
 	_, err := uuid.Parse(requestID)
 	if err != nil {
-		return &OCPError{ocpErrorType: InvalidHeadersOCPError}
+		return &ocp.OCPError{OcpErrorType: ocp.InvalidHeadersOCPError}
 	}
 
 	return nil
 }
 
-func LoggingMiddleware(stream *quic.Stream, handler OCPHandler, req *OCPRequest) (*OCPResponseBody, *OCPError) {
+func LoggingMiddleware(stream *quic.Stream, handler OCPHandler, req *ocp.OCPRequest) (*OCPResponseBody, *ocp.OCPError) {
 	requestID := extractRequestID(req)
 	command := req.Command
 	start := time.Now()
@@ -45,29 +47,29 @@ func LoggingMiddleware(stream *quic.Stream, handler OCPHandler, req *OCPRequest)
 	return response, err
 }
 
-func RequestIDMiddleware(stream *quic.Stream, handler OCPHandler, req *OCPRequest) (*OCPResponseBody, *OCPError) {
+func RequestIDMiddleware(stream *quic.Stream, handler OCPHandler, req *ocp.OCPRequest) (*OCPResponseBody, *ocp.OCPError) {
 	requestID := extractRequestID(req)
 	err := validateRequestID(requestID)
 	if err != nil {
-		return &OCPResponseBody{}, &OCPError{ocpErrorType: InvalidHeadersOCPError}
+		return &OCPResponseBody{}, &ocp.OCPError{OcpErrorType: ocp.InvalidHeadersOCPError}
 	}
 
 	return handler.handleOCPRequest(stream, req)
 }
 
-func PanicRecoveryMiddleware(stream *quic.Stream, handler OCPHandler, req *OCPRequest) (*OCPResponseBody, *OCPError) {
+func PanicRecoveryMiddleware(stream *quic.Stream, handler OCPHandler, req *ocp.OCPRequest) (*OCPResponseBody, *ocp.OCPError) {
 	defer func() {
 		if err := recover(); err != nil {
 			slog.Error("PANIC RECOVERED", slog.Any("error", err))
-			writeOCPErrorResponse(stream, uint8(InternalServerOCPError))
+			utils.WriteOCPErrorResponse(stream, uint8(ocp.InternalServerOCPError))
 		}
 	}()
 	return handler.handleOCPRequest(stream, req)
 }
 
-func runMiddlwares(middlewares []Middleware, stream *quic.Stream, handler *OCPHandler, request *OCPRequest) (*OCPResponseBody, *OCPError) {
+func runMiddlwares(middlewares []Middleware, stream *quic.Stream, handler *OCPHandler, request *ocp.OCPRequest) (*OCPResponseBody, *ocp.OCPError) {
 	var response *OCPResponseBody
-	var err *OCPError
+	var err *ocp.OCPError
 	for _, middleware := range middlewares {
 		response, err = middleware(stream, handler, request)
 	}
