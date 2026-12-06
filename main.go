@@ -3,17 +3,21 @@ package main
 import (
 	"log/slog"
 	"strconv"
+
+	"github.com/Tushar12222/opencache/api"
+	"github.com/Tushar12222/opencache/logging"
+	"github.com/Tushar12222/opencache/ocp"
 )
 
 func main() {
-	stop := InitializeGlobalContext()
+	stop := api.InitializeGlobalContext()
 	defer stop()
 
-	handler := InitProductionLogger()
+	handler := logging.InitProductionLogger()
 	defer handler.Shutdown()
 
-	quicListener := InitializeQuicListener(":"+strconv.Itoa(ServerPort), nil)
-	quicHandler := newOCPHandler()
+	quicListener := ocp.InitializeQuicListener(":"+strconv.Itoa(ServerPort), nil)
+	quicHandler := ocp.newOCPHandler()
 	StartCronJob(quicHandler.Service.cache, GetGlobalContext(), removeDeadKeysThread)
 
 	serverErr := make(chan error, 1)

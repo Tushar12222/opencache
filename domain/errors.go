@@ -1,5 +1,7 @@
 package domain
 
+import "github.com/Tushar12222/opencache/utils"
+
 type (
 	NotFoundError struct {
 		Message string `json:"message"`
@@ -17,21 +19,21 @@ type (
 )
 
 func (error *NotFoundError) Error() string {
-	bytes, _ := JSONEncoder(error)
+	bytes, _ := utils.JSONEncoder(error)
 	return string(bytes)
 }
 
 func (error *InternalServerError) Error() string {
-	bytes, _ := JSONEncoder(error)
+	bytes, _ := utils.JSONEncoder(error)
 	return string(bytes)
 }
 
 func (error *BadRequestError) Error() string {
-	bytes, _ := JSONEncoder(error)
+	bytes, _ := utils.JSONEncoder(error)
 	return string(bytes)
 }
 
 func (error *ConflictError) Error() string {
-	bytes, _ := JSONEncoder(error)
+	bytes, _ := utils.JSONEncoder(error)
 	return string(bytes)
 }

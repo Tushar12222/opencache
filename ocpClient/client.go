@@ -10,7 +10,7 @@ import (
 	"strconv"
 	"time"
 
-	main "github.com/Tushar12222/opencache"
+	"github.com/Tushar12222/opencache/ocp"
 	"github.com/quic-go/quic-go"
 )
 
@@ -52,7 +52,7 @@ func getServerAddress(ip string, port int) string {
 	return fmt.Sprintf("%s:%s", ip, portNumber)
 }
 
-func (client *Client) SendRequest(req main.OCPRequest) {
+func (client *Client) SendRequest(req ocp.OCPRequest) {
 	ctx, cancel := context.WithTimeout(
 		context.Background(),
 		5*time.Second,

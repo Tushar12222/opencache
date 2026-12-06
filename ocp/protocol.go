@@ -7,6 +7,8 @@ import (
 	"io"
 	"log/slog"
 
+	"github.com/Tushar12222/opencache/api"
+	"github.com/Tushar12222/opencache/utils"
 	"github.com/google/uuid"
 	"github.com/quic-go/quic-go"
 )
@@ -136,13 +138,13 @@ func parseHeaderBytes(data []byte) (*OCPRequestHeader, *OCPError) {
 
 	parsedCommand := int8(commandByte)
 	if parsedCommand < 1 || parsedCommand > 5 {
-		return &OCPRequestHeader{}, &OCPError{ocpErrorType: InvalidHeadersOCPError}
+		return &OCPRequestHeader{}, &OCPError{OcpErrorType: InvalidHeadersOCPError}
 	}
 	command := Command(parsedCommand)
 
 	payloadSize := binary.BigEndian.Uint16(payloadBytes)
 	if uint32(payloadSize) > MaxPayloadSizeBytes {
-		return &OCPRequestHeader{}, &OCPError{ocpErrorType: InvalidHeadersOCPError}
+		return &OCPRequestHeader{}, &OCPError{OcpErrorType: InvalidHeadersOCPError}
 	}
 
 	return &OCPRequestHeader{
@@ -159,7 +161,7 @@ func parsePayloadBytes(data []byte) (*OCPRequestBody, *OCPError) {
 	keySize := uint32(binary.BigEndian.Uint16(keyLengthBytes))
 
 	if keySize > MaxKeySizeBytes {
-		return &OCPRequestBody{}, &OCPError{ocpErrorType: InvalidPayloadOCPError}
+		return &OCPRequestBody{}, &OCPError{OcpErrorType: InvalidPayloadOCPError}
 	}
 	index += KeySizeHeaderLengthBytes
 
@@ -175,7 +177,7 @@ func parsePayloadBytes(data []byte) (*OCPRequestBody, *OCPError) {
 
 	valueSize := binary.BigEndian.Uint32(valueLengthBytes)
 	if valueSize > MaxValueSizeBytes {
-		return &OCPRequestBody{}, &OCPError{ocpErrorType: InvalidPayloadOCPError}
+		return &OCPRequestBody{}, &OCPError{OcpErrorType: InvalidPayloadOCPError}
 	}
 
 	valueBytes := data[index : index+int(valueSize)]
@@ -225,7 +227,7 @@ func InitializeQuicListener(port string, config *quic.Config) *quic.Listener {
 	return listener
 }
 
-func ListenAndServe(listener *quic.Listener, handler *OCPHandler, middlewares []Middleware) error {
+func ListenAndServe(listener *quic.Listener, handler *api.OCPHandler, middlewares []api.Middleware) error {
 	for {
 		conn, err := listener.Accept(context.Background())
 		if err != nil {
@@ -236,7 +238,7 @@ func ListenAndServe(listener *quic.Listener, handler *OCPHandler, middlewares []
 	}
 }
 
-func handleConnection(conn *quic.Conn, handler *OCPHandler, middlewares []Middleware) {
+func handleConnection(conn *quic.Conn, handler *api.OCPHandler, middlewares []api.Middleware) {
 	for {
 		stream, err := conn.AcceptStream(context.Background())
 		if err != nil {
@@ -266,7 +268,7 @@ func handleConnection(conn *quic.Conn, handler *OCPHandler, middlewares []Middle
 	}
 }
 
-func handleStream(stream *quic.Stream, handler *OCPHandler, middlewares []Middleware) {
+func handleStream(stream *quic.Stream, handler *api.OCPHandler, middlewares []api.Middleware) {
 	headerBuffer := make([]byte, TotalHeaderLengthBytes)
 
 	_, err := io.ReadFull(stream, headerBuffer)
@@ -276,7 +278,7 @@ func handleStream(stream *quic.Stream, handler *OCPHandler, middlewares []Middle
 	}
 	parsedRequestHeaders, headerErr := parseHeaderBytes(headerBuffer)
 	if headerErr != nil {
-		writeOCPErrorResponse(stream, uint8(headerErr.ocpErrorType))
+		utils.WriteOCPErrorResponse(stream, uint8(headerErr.OcpErrorType))
 		return
 	}
 
@@ -288,19 +290,19 @@ func handleStream(stream *quic.Stream, handler *OCPHandler, middlewares []Middle
 
 	parsedRequestPayload, payloadErr := parsePayloadBytes(payloadBuffer)
 	if err != nil {
-		writeOCPErrorResponse(stream, uint8(payloadErr.ocpErrorType))
+		utils.WriteOCPErrorResponse(stream, uint8(payloadErr.OcpErrorType))
 		return
 	}
 
 	request := constructOCPRequest(parsedRequestHeaders, parsedRequestPayload)
 
-	ocpResponse, ocpErr := runMiddlwares(middlewares, stream, handler, request)
+	ocpResponse, ocpErr := api.RunMiddlwares(middlewares, stream, handler, request)
 	if ocpErr != nil {
-		writeOCPErrorResponse(stream, uint8(ocpErr.ocpErrorType))
+		utils.WriteOCPErrorResponse(stream, uint8(ocpErr.ocpErrorType))
 		return
 	}
 
-	writeOCPResponse(stream, 0, ocpResponse)
+	utils.WriteOCPResponse(stream, 0, ocpResponse)
 
 	err = stream.Close()
 	if err != nil {

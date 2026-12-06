@@ -8,6 +8,9 @@ import (
 	"log/slog"
 	"time"
 
+	"github.com/Tushar12222/opencache/domain"
+	"github.com/Tushar12222/opencache/logging"
+	"github.com/Tushar12222/opencache/ocp"
 	"github.com/google/uuid"
 	"github.com/quic-go/quic-go"
 )
@@ -34,26 +37,26 @@ func JSONDecoder[requestBody expectedRequestBody](body *io.ReadCloser) (*request
 func FormatError(err any) error {
 	var e error
 	switch concreteErr := err.(type) {
-	case *NotFoundError:
+	case *domain.NotFoundError:
 		e = concreteErr
 
-	case *ConflictError:
+	case *domain.ConflictError:
 		e = concreteErr
 
-	case *BadRequestError:
+	case *domain.BadRequestError:
 		e = concreteErr
 
-	case *InternalServerError:
+	case *domain.InternalServerError:
 		concreteErr.Message = "something went wrong"
 
 	default:
-		e = &InternalServerError{Message: "something went wrong"}
+		e = &domain.InternalServerError{Message: "something went wrong"}
 	}
 	return e
 }
 
 func appendVersionToBuffer(buf *[]byte) {
-	(*buf) = append((*buf), CurrentVersion)
+	(*buf) = append((*buf), ocp.CurrentVersion)
 }
 
 func appendStatusToBuffer(buf *[]byte, status uint8) {
@@ -80,16 +83,16 @@ func WriteOCPErrorResponse(w *quic.Stream, errCode uint8) {
 	}
 }
 
-func parseErrorToOCPError(err error) *OCPError {
-	if errors.Is(err, &NotFoundError{}) {
-		return &OCPError{KeyNotFoundOCPError}
-	} else if errors.Is(err, &BadRequestError{}) {
-		return &OCPError{BadRequestOCPError}
-	} else if errors.Is(err, &ConflictError{}) {
-		return &OCPError{DuplicateKeyOCPError}
+func ParseErrorToOCPError(err error) *ocp.OCPError {
+	if errors.Is(err, &domain.NotFoundError{}) {
+		return &ocp.OCPError{OcpErrorType: ocp.KeyNotFoundOCPError}
+	} else if errors.Is(err, &domain.BadRequestError{}) {
+		return &ocp.OCPError{OcpErrorType: ocp.BadRequestOCPError}
+	} else if errors.Is(err, &domain.ConflictError{}) {
+		return &ocp.OCPError{OcpErrorType: ocp.DuplicateKeyOCPError}
 	}
 
-	return &OCPError{InternalServerOCPError}
+	return &ocp.OCPError{OcpErrorType: ocp.InternalServerOCPError}
 }
 
 // nil resBody = only acknowledge else send value
@@ -134,7 +137,7 @@ func GenerateJobID(
 	return uuid.String()
 }
 
-func removeDeadKeysThread(cache *Cache, context context.Context) {
+func removeDeadKeysThread(cache *domain.Cache, context context.Context) {
 	backgroundThreadInterval := 10 * time.Second
 	ticker := time.NewTicker(backgroundThreadInterval)
 	defer ticker.Stop()
@@ -145,10 +148,10 @@ func removeDeadKeysThread(cache *Cache, context context.Context) {
 			return
 		case <-ticker.C:
 			jobID := GenerateJobID(uuid.NewV7)
-			cronLogger := NewCronLogger("remove-expired-keys", jobID)
+			cronLogger := logging.NewCronLogger("remove-expired-keys", jobID)
 			cronLogger.Info("Starting cron")
-			for key, val := range cache.kv {
-				deleted := cache.removeKeyIfExpired(key, val)
+			for key, val := range cache.KV {
+				deleted := cache.RemoveKeyIfExpired(key, val)
 				if deleted {
 					cronLogger.Info("Deleting key", slog.String("key", key))
 				}

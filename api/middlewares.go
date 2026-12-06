@@ -67,7 +67,7 @@ func PanicRecoveryMiddleware(stream *quic.Stream, handler OCPHandler, req *ocp.O
 	return handler.handleOCPRequest(stream, req)
 }
 
-func runMiddlwares(middlewares []Middleware, stream *quic.Stream, handler *OCPHandler, request *ocp.OCPRequest) (*OCPResponseBody, *ocp.OCPError) {
+func RunMiddlwares(middlewares []Middleware, stream *quic.Stream, handler *OCPHandler, request *ocp.OCPRequest) (*OCPResponseBody, *ocp.OCPError) {
 	var response *OCPResponseBody
 	var err *ocp.OCPError
 	for _, middleware := range middlewares {
