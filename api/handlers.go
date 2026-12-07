@@ -10,7 +10,7 @@ type OCPHandler struct {
 	Service *Service
 }
 
-func newOCPHandler() *OCPHandler {
+func NewOCPHandler() *OCPHandler {
 	cache := domain.NewCache()
 	service := NewService(cache)
 	return &OCPHandler{

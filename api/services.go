@@ -9,23 +9,23 @@ import (
 )
 
 type Service struct {
-	cache *domain.Cache
+	Cache *domain.Cache
 }
 
 func NewService(cache *domain.Cache) *Service {
 	return &Service{
-		cache: cache,
+		Cache: cache,
 	}
 }
 
 func (service *Service) keyExists(key string) bool {
 	now := time.Now().UTC()
-	return service.cache.KeyExists(key, now)
+	return service.Cache.KeyExists(key, now)
 }
 
 func (service *Service) getKey(key string) (byte, []byte, *time.Time, *ocp.OCPError) {
 	now := time.Now().UTC()
-	valueType, valueBytes, expiry, err := service.cache.GetKey(key, now)
+	valueType, valueBytes, expiry, err := service.Cache.GetKey(key, now)
 	if err != nil {
 		ocpError := utils.ParseErrorToOCPError(err)
 		return 0, []byte{}, nil, ocpError
@@ -47,7 +47,7 @@ func (service *Service) addKey(key string, valueType byte, valueBytes []byte, ex
 		now = time.Now().UTC()
 	}
 
-	err := service.cache.AddKey(key, valueType, valueBytes, now, expiration)
+	err := service.Cache.AddKey(key, valueType, valueBytes, now, expiration)
 	if err != nil {
 		ocpError := utils.ParseErrorToOCPError(err)
 		return ocpError
@@ -69,7 +69,7 @@ func (service *Service) putKey(key string, valueType byte, valueBytes []byte, ex
 		now = time.Now().UTC()
 	}
 
-	err := service.cache.PutKey(key, valueType, valueBytes, now, expiration)
+	err := service.Cache.PutKey(key, valueType, valueBytes, now, expiration)
 	if err != nil {
 		ocpError := utils.ParseErrorToOCPError(err)
 		return ocpError
@@ -81,7 +81,7 @@ func (service *Service) putKey(key string, valueType byte, valueBytes []byte, ex
 func (service *Service) deleteKey(key string) *ocp.OCPError {
 	now := time.Now().UTC()
 
-	err := service.cache.DeleteKey(key, now)
+	err := service.Cache.DeleteKey(key, now)
 	if err != nil {
 		ocpError := utils.ParseErrorToOCPError(err)
 		return ocpError

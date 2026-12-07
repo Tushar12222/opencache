@@ -7,6 +7,7 @@ import (
 	"github.com/Tushar12222/opencache/api"
 	"github.com/Tushar12222/opencache/logging"
 	"github.com/Tushar12222/opencache/ocp"
+	"github.com/Tushar12222/opencache/utils"
 )
 
 func main() {
@@ -16,20 +17,20 @@ func main() {
 	handler := logging.InitProductionLogger()
 	defer handler.Shutdown()
 
-	quicListener := ocp.InitializeQuicListener(":"+strconv.Itoa(ServerPort), nil)
-	quicHandler := ocp.newOCPHandler()
-	StartCronJob(quicHandler.Service.cache, GetGlobalContext(), removeDeadKeysThread)
+	quicListener := ocp.InitializeQuicListener(":"+strconv.Itoa(api.ServerPort), nil)
+	quicHandler := api.NewOCPHandler()
+	api.StartCronJob(quicHandler.Service.Cache, api.GetGlobalContext(), utils.RemoveDeadKeysThread)
 
 	serverErr := make(chan error, 1)
 
 	go func() {
 		slog.Info("Server running",
-			slog.Int("port_number", ServerPort))
-		serverErr <- ListenAndServe(quicListener, quicHandler, nil)
+			slog.Int("port_number", api.ServerPort))
+		serverErr <- ocp.ListenAndServe(quicListener, quicHandler, nil)
 	}()
 
-	ListenForInterrupt(serverErr)
-	cancel := CleanUp(quicListener)
+	api.ListenForInterrupt(serverErr)
+	cancel := api.CleanUp(quicListener)
 	defer cancel()
 	slog.Info("Server shutdown successfully")
 }

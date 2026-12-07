@@ -137,7 +137,7 @@ func GenerateJobID(
 	return uuid.String()
 }
 
-func removeDeadKeysThread(cache *domain.Cache, context context.Context) {
+func RemoveDeadKeysThread(cache *domain.Cache, context context.Context) {
 	backgroundThreadInterval := 10 * time.Second
 	ticker := time.NewTicker(backgroundThreadInterval)
 	defer ticker.Stop()
