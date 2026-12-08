@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"io"
 	"log/slog"
 	"time"
 
@@ -14,25 +13,6 @@ import (
 	"github.com/google/uuid"
 	"github.com/quic-go/quic-go"
 )
-
-type expectedRequestBody interface {
-	PostKeyRequest | PatchKeyRequest
-}
-
-type ResponseBody interface {
-	PostKeyResponse | PatchKeyResponse | GetKeyResponse | DeleteKeyResponse
-}
-
-func JSONDecoder[requestBody expectedRequestBody](body *io.ReadCloser) (*requestBody, error) {
-	var dto requestBody
-	decoder := json.NewDecoder(*body)
-	decoder.DisallowUnknownFields()
-	if err := decoder.Decode(&dto); err != nil {
-		return nil, err
-	}
-
-	return &dto, nil
-}
 
 func FormatError(err any) error {
 	var e error

@@ -6,6 +6,7 @@ import (
 	"encoding/binary"
 	"io"
 	"log/slog"
+	"time"
 
 	"github.com/Tushar12222/opencache/api"
 	"github.com/Tushar12222/opencache/utils"
@@ -80,6 +81,28 @@ type OCPResponse struct {
 	ErrorCode     uint8
 	MessageLength uint32
 	Message       []byte
+}
+
+type OCPResponseBody struct {
+	ValueType   byte
+	ValueLength uint32
+	ValueBytes  []byte
+	Expiration  *time.Time
+}
+
+func toOCPResponseBody(valueType byte, valueLength uint32, valueBytes []byte, expiration *time.Time) (*OCPResponseBody, *ocp.OCPError) {
+	l := uint32(len(valueBytes))
+
+	if l > valueLength {
+		return &OCPResponseBody{}, OCPError{OcpErrorType: InternalServerOCPError}
+	}
+
+	return &OCPResponseBody{
+		valueType,
+		valueLength,
+		valueBytes,
+		expiration,
+	}, nil
 }
 
 type OCPError struct {
