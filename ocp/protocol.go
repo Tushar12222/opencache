@@ -4,11 +4,13 @@ import (
 	"context"
 	"crypto/tls"
 	"encoding/binary"
+	"errors"
 	"io"
 	"log/slog"
 	"time"
 
 	"github.com/Tushar12222/opencache/api"
+	"github.com/Tushar12222/opencache/domain"
 	"github.com/Tushar12222/opencache/utils"
 	"github.com/google/uuid"
 	"github.com/quic-go/quic-go"
@@ -90,7 +92,19 @@ type OCPResponseBody struct {
 	Expiration  *time.Time
 }
 
-func toOCPResponseBody(valueType byte, valueLength uint32, valueBytes []byte, expiration *time.Time) (*OCPResponseBody, *ocp.OCPError) {
+func ParseErrorToOCPError(err error) OCPError {
+	if errors.Is(err, &domain.NotFoundError{}) {
+		return OCPError{OcpErrorType: KeyNotFoundOCPError}
+	} else if errors.Is(err, &domain.BadRequestError{}) {
+		return OCPError{OcpErrorType: BadRequestOCPError}
+	} else if errors.Is(err, &domain.ConflictError{}) {
+		return OCPError{OcpErrorType: DuplicateKeyOCPError}
+	}
+
+	return OCPError{OcpErrorType: InternalServerOCPError}
+}
+
+func ToOCPResponseBody(valueType byte, valueLength uint32, valueBytes []byte, expiration *time.Time) (*OCPResponseBody, *ocp.OCPError) {
 	l := uint32(len(valueBytes))
 
 	if l > valueLength {

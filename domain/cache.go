@@ -1,3 +1,4 @@
+// Package domain holds all domain functions and entities
 package domain
 
 import (
