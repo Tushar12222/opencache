@@ -1,17 +1,13 @@
 package ocp
 
 import (
-	"context"
 	"crypto/tls"
 	"encoding/binary"
 	"errors"
-	"io"
 	"log/slog"
 	"time"
 
-	"github.com/Tushar12222/opencache/api"
 	"github.com/Tushar12222/opencache/domain"
-	"github.com/Tushar12222/opencache/utils"
 	"github.com/google/uuid"
 	"github.com/quic-go/quic-go"
 )
@@ -104,11 +100,11 @@ func ParseErrorToOCPError(err error) OCPError {
 	return OCPError{OcpErrorType: InternalServerOCPError}
 }
 
-func ToOCPResponseBody(valueType byte, valueLength uint32, valueBytes []byte, expiration *time.Time) (*OCPResponseBody, *ocp.OCPError) {
+func ToOCPResponseBody(valueType byte, valueLength uint32, valueBytes []byte, expiration *time.Time) (*OCPResponseBody, *OCPError) {
 	l := uint32(len(valueBytes))
 
 	if l > valueLength {
-		return &OCPResponseBody{}, OCPError{OcpErrorType: InternalServerOCPError}
+		return &OCPResponseBody{}, &OCPError{OcpErrorType: InternalServerOCPError}
 	}
 
 	return &OCPResponseBody{
@@ -134,7 +130,7 @@ const (
 	InvalidPayloadOCPError
 )
 
-func constructOCPRequest(ocpRequestHeader *OCPRequestHeader, ocpRequestBody *OCPRequestBody) *OCPRequest {
+func ConstructOCPRequest(ocpRequestHeader *OCPRequestHeader, ocpRequestBody *OCPRequestBody) *OCPRequest {
 	return &OCPRequest{
 		Version:     ocpRequestHeader.Version,
 		Command:     ocpRequestHeader.Command,
@@ -147,7 +143,7 @@ func constructOCPRequest(ocpRequestHeader *OCPRequestHeader, ocpRequestBody *OCP
 	}
 }
 
-func parseHeaderBytes(data []byte) (*OCPRequestHeader, *OCPError) {
+func ParseHeaderBytes(data []byte) (*OCPRequestHeader, *OCPError) {
 	index := 0
 
 	versionBytes := data[index : index+VersionHeaderLengthBytes]
@@ -192,7 +188,7 @@ func parseHeaderBytes(data []byte) (*OCPRequestHeader, *OCPError) {
 	}, nil
 }
 
-func parsePayloadBytes(data []byte) (*OCPRequestBody, *OCPError) {
+func ParsePayloadBytes(data []byte) (*OCPRequestBody, *OCPError) {
 	index := 0
 	keyLengthBytes := data[index : index+KeySizeHeaderLengthBytes]
 	keySize := uint32(binary.BigEndian.Uint16(keyLengthBytes))
@@ -262,87 +258,4 @@ func InitializeQuicListener(port string, config *quic.Config) *quic.Listener {
 	}
 
 	return listener
-}
-
-func ListenAndServe(listener *quic.Listener, handler *api.OCPHandler, middlewares []api.Middleware) error {
-	for {
-		conn, err := listener.Accept(context.Background())
-		if err != nil {
-			return err
-		}
-
-		go handleConnection(conn, handler, middlewares)
-	}
-}
-
-func handleConnection(conn *quic.Conn, handler *api.OCPHandler, middlewares []api.Middleware) {
-	for {
-		stream, err := conn.AcceptStream(context.Background())
-		if err != nil {
-			if conn.Context().Err() != nil {
-				cause := context.Cause(conn.Context())
-				closeErr := conn.CloseWithError(1, cause.Error())
-
-				if closeErr != nil {
-					slog.Error("Failed to close QUIC connection",
-						"close_error", closeErr.Error(),
-					)
-					return
-				}
-
-				slog.Error("QUIC connection closed",
-					"accept_error", err,
-					"connection_cause", cause,
-				)
-				return
-			}
-
-			slog.Error("Failed to accept stream", "error", err.Error())
-			continue
-		}
-
-		go handleStream(stream, handler, middlewares)
-	}
-}
-
-func handleStream(stream *quic.Stream, handler *api.OCPHandler, middlewares []api.Middleware) {
-	headerBuffer := make([]byte, TotalHeaderLengthBytes)
-
-	_, err := io.ReadFull(stream, headerBuffer)
-	if err != nil {
-		// Handle incomplete header or stream error
-		return
-	}
-	parsedRequestHeaders, headerErr := parseHeaderBytes(headerBuffer)
-	if headerErr != nil {
-		utils.WriteOCPErrorResponse(stream, uint8(headerErr.OcpErrorType))
-		return
-	}
-
-	payloadBuffer := make([]byte, parsedRequestHeaders.PayloadSize)
-	_, err = io.ReadFull(stream, payloadBuffer)
-	if err != nil {
-		return
-	}
-
-	parsedRequestPayload, payloadErr := parsePayloadBytes(payloadBuffer)
-	if err != nil {
-		utils.WriteOCPErrorResponse(stream, uint8(payloadErr.OcpErrorType))
-		return
-	}
-
-	request := constructOCPRequest(parsedRequestHeaders, parsedRequestPayload)
-
-	ocpResponse, ocpErr := api.RunMiddlwares(middlewares, stream, handler, request)
-	if ocpErr != nil {
-		utils.WriteOCPErrorResponse(stream, uint8(ocpErr.ocpErrorType))
-		return
-	}
-
-	utils.WriteOCPResponse(stream, 0, ocpResponse)
-
-	err = stream.Close()
-	if err != nil {
-		slog.Error("Failed to close stream", "error", err.Error())
-	}
 }

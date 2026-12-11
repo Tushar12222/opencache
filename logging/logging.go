@@ -1,3 +1,4 @@
+// Package logging holds all logging structs and functions
 package logging
 
 import (
@@ -30,13 +31,11 @@ func NewAsyncHandler(inner slog.Handler, bufferSize int) *AsyncHandler {
 	}
 
 	state.wg.Add(1)
-	go func() {
-		defer state.wg.Done()
-
+	state.wg.Go(func() {
 		for entry := range state.queue {
 			_ = entry.handler.Handle(entry.ctx, entry.record)
 		}
-	}()
+	})
 
 	return &AsyncHandler{
 		inner: inner,

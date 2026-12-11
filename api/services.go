@@ -5,7 +5,6 @@ import (
 
 	"github.com/Tushar12222/opencache/domain"
 	"github.com/Tushar12222/opencache/ocp"
-	"github.com/Tushar12222/opencache/utils"
 )
 
 type Service struct {
@@ -27,8 +26,8 @@ func (service *Service) getKey(key string) (byte, []byte, *time.Time, *ocp.OCPEr
 	now := time.Now().UTC()
 	valueType, valueBytes, expiry, err := service.Cache.GetKey(key, now)
 	if err != nil {
-		ocpError := utils.ParseErrorToOCPError(err)
-		return 0, []byte{}, nil, ocpError
+		ocpError := ocp.ParseErrorToOCPError(err)
+		return 0, []byte{}, nil, &ocpError
 	}
 
 	return valueType, valueBytes, expiry, nil
@@ -49,8 +48,8 @@ func (service *Service) addKey(key string, valueType byte, valueBytes []byte, ex
 
 	err := service.Cache.AddKey(key, valueType, valueBytes, now, expiration)
 	if err != nil {
-		ocpError := utils.ParseErrorToOCPError(err)
-		return ocpError
+		ocpError := ocp.ParseErrorToOCPError(err)
+		return &ocpError
 	}
 
 	return nil
@@ -71,8 +70,8 @@ func (service *Service) putKey(key string, valueType byte, valueBytes []byte, ex
 
 	err := service.Cache.PutKey(key, valueType, valueBytes, now, expiration)
 	if err != nil {
-		ocpError := utils.ParseErrorToOCPError(err)
-		return ocpError
+		ocpError := ocp.ParseErrorToOCPError(err)
+		return &ocpError
 	}
 
 	return nil
@@ -83,8 +82,8 @@ func (service *Service) deleteKey(key string) *ocp.OCPError {
 
 	err := service.Cache.DeleteKey(key, now)
 	if err != nil {
-		ocpError := utils.ParseErrorToOCPError(err)
-		return ocpError
+		ocpError := ocp.ParseErrorToOCPError(err)
+		return &ocpError
 	}
 
 	return nil

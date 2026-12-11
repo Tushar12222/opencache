@@ -2,7 +2,7 @@ package api
 
 import (
 	"context"
-	"fmt"
+	"io"
 	"log/slog"
 	"net/http"
 	"os"
@@ -11,6 +11,8 @@ import (
 	"time"
 
 	"github.com/Tushar12222/opencache/domain"
+	"github.com/Tushar12222/opencache/ocp"
+	"github.com/Tushar12222/opencache/utils"
 	"github.com/quic-go/quic-go"
 )
 
@@ -40,7 +42,7 @@ func GetGlobalContext() context.Context {
 
 func shutDownQuicListener(listener *quic.Listener, ctx context.Context) {
 	if err := listener.Close(); err != nil {
-		fmt.Println("quic listener shutdown failed:", err)
+		slog.Error("Quic listener shutdown", "error", err)
 	}
 }
 
@@ -66,4 +68,87 @@ func ListenForInterrupt(serverErr chan error) {
 
 func StartCronJob(cache *domain.Cache, context context.Context, removeExpiredKeyCron func(*domain.Cache, context.Context)) {
 	go removeExpiredKeyCron(cache, context)
+}
+
+func ListenAndServe(listener *quic.Listener, handler *OCPHandler, middlewares []Middleware) error {
+	for {
+		conn, err := listener.Accept(context.Background())
+		if err != nil {
+			return err
+		}
+
+		go handleConnection(conn, handler, middlewares)
+	}
+}
+
+func handleConnection(conn *quic.Conn, handler *OCPHandler, middlewares []Middleware) {
+	for {
+		stream, err := conn.AcceptStream(context.Background())
+		if err != nil {
+			if conn.Context().Err() != nil {
+				cause := context.Cause(conn.Context())
+				closeErr := conn.CloseWithError(1, cause.Error())
+
+				if closeErr != nil {
+					slog.Error("Failed to close QUIC connection",
+						"close_error", closeErr.Error(),
+					)
+					return
+				}
+
+				slog.Error("QUIC connection closed",
+					"accept_error", err,
+					"connection_cause", cause,
+				)
+				return
+			}
+
+			slog.Error("Failed to accept stream", "error", err.Error())
+			continue
+		}
+
+		go handleStream(stream, handler, middlewares)
+	}
+}
+
+func handleStream(stream *quic.Stream, handler *OCPHandler, middlewares []Middleware) {
+	headerBuffer := make([]byte, ocp.TotalHeaderLengthBytes)
+
+	_, err := io.ReadFull(stream, headerBuffer)
+	if err != nil {
+		// Handle incomplete header or stream error
+		return
+	}
+	parsedRequestHeaders, headerErr := ocp.ParseHeaderBytes(headerBuffer)
+	if headerErr != nil {
+		utils.WriteOCPErrorResponse(stream, uint8(headerErr.OcpErrorType))
+		return
+	}
+
+	payloadBuffer := make([]byte, parsedRequestHeaders.PayloadSize)
+	_, err = io.ReadFull(stream, payloadBuffer)
+	if err != nil {
+		return
+	}
+
+	parsedRequestPayload, payloadErr := ocp.ParsePayloadBytes(payloadBuffer)
+	if err != nil {
+		utils.WriteOCPErrorResponse(stream, uint8(payloadErr.OcpErrorType))
+		return
+	}
+
+	request := ocp.ConstructOCPRequest(parsedRequestHeaders, parsedRequestPayload)
+
+	ocpResponse, ocpErr := RunMiddlwares(middlewares, stream, handler, request)
+	if ocpErr != nil {
+		utils.WriteOCPErrorResponse(stream, uint8(ocpErr.OcpErrorType))
+		return
+	}
+
+	utils.WriteOCPResponse(stream, 0, ocpResponse)
+
+	err = stream.Close()
+	if err != nil {
+		slog.Error("Failed to close stream", "error", err.Error())
+	}
 }

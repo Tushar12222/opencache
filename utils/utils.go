@@ -3,7 +3,6 @@ package utils
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"log/slog"
 	"time"
 
@@ -63,20 +62,8 @@ func WriteOCPErrorResponse(w *quic.Stream, errCode uint8) {
 	}
 }
 
-func ParseErrorToOCPError(err error) *ocp.OCPError {
-	if errors.Is(err, &domain.NotFoundError{}) {
-		return &ocp.OCPError{OcpErrorType: ocp.KeyNotFoundOCPError}
-	} else if errors.Is(err, &domain.BadRequestError{}) {
-		return &ocp.OCPError{OcpErrorType: ocp.BadRequestOCPError}
-	} else if errors.Is(err, &domain.ConflictError{}) {
-		return &ocp.OCPError{OcpErrorType: ocp.DuplicateKeyOCPError}
-	}
-
-	return &ocp.OCPError{OcpErrorType: ocp.InternalServerOCPError}
-}
-
 // nil resBody = only acknowledge else send value
-func WriteOCPResponse(w *quic.Stream, status int, resBody *OCPResponseBody) {
+func WriteOCPResponse(w *quic.Stream, status int, resBody *ocp.OCPResponseBody) {
 	var responseBuffer []byte
 
 	if resBody == nil {
@@ -99,11 +86,6 @@ func WriteOCPResponse(w *quic.Stream, status int, resBody *OCPResponseBody) {
 	if err != nil {
 		panic(err)
 	}
-}
-
-func JSONEncoder(data any) ([]byte, error) {
-	jsonData, err := json.Marshal(data)
-	return jsonData, err
 }
 
 func GenerateJobID(

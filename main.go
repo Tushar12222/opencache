@@ -26,7 +26,7 @@ func main() {
 	go func() {
 		slog.Info("Server running",
 			slog.Int("port_number", api.ServerPort))
-		serverErr <- ocp.ListenAndServe(quicListener, quicHandler, nil)
+		serverErr <- api.ListenAndServe(quicListener, quicHandler, nil)
 	}()
 
 	api.ListenForInterrupt(serverErr)
