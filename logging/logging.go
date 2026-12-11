@@ -30,7 +30,6 @@ func NewAsyncHandler(inner slog.Handler, bufferSize int) *AsyncHandler {
 		queue: make(chan logEntry, bufferSize),
 	}
 
-	state.wg.Add(1)
 	state.wg.Go(func() {
 		for entry := range state.queue {
 			_ = entry.handler.Handle(entry.ctx, entry.record)
