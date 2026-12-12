@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"crypto/tls"
 	"io"
 	"log/slog"
 	"net/http"
@@ -151,4 +152,40 @@ func handleStream(stream *quic.Stream, handler *OCPHandler, middlewares []Middle
 	if err != nil {
 		slog.Error("Failed to close stream", "error", err.Error())
 	}
+}
+
+func loadCertificate(certFile string, keyFile string) (tls.Certificate, error) {
+	return tls.LoadX509KeyPair(certFile, keyFile)
+}
+
+const (
+	certFilePath = "server.crt"
+	keyFilePath  = "server.key"
+)
+
+func InitializeQuicListener(port string, config *quic.Config) *quic.Listener {
+	certificate, error := loadCertificate(certFilePath, keyFilePath)
+	if error != nil {
+		panic(error)
+	}
+
+	tlsConfig := &tls.Config{
+		Certificates: []tls.Certificate{
+			certificate,
+		},
+		MinVersion: tls.VersionTLS13,
+		NextProtos: []string{"opc"},
+	}
+
+	listener, err := quic.ListenAddr(
+		port,
+		tlsConfig,
+		config,
+	)
+	if err != nil {
+		slog.Error("Quic listener failed to start", "error", err.Error())
+		panic(err)
+	}
+
+	return listener
 }

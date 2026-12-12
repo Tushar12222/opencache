@@ -1,15 +1,12 @@
 package ocp
 
 import (
-	"crypto/tls"
 	"encoding/binary"
 	"errors"
-	"log/slog"
 	"time"
 
 	"github.com/Tushar12222/opencache/domain"
 	"github.com/google/uuid"
-	"github.com/quic-go/quic-go"
 )
 
 const (
@@ -21,6 +18,7 @@ const (
 	ValueSizeHeaderLengthBytes   int = 4
 	ValueTypeHeaderLengthBytes   int = 1
 	RequestIdBytesSize           int = 16
+	ExpiryTimeBytesSize          int = 8
 )
 
 const (
@@ -54,6 +52,7 @@ type OCPRequestBody struct {
 	ValueLength uint32
 	ValueType   byte
 	Value       []byte
+	Expiry      int
 }
 
 type OCPRequest struct {
@@ -79,6 +78,7 @@ type OCPResponse struct {
 	ErrorCode     uint8
 	MessageLength uint32
 	Message       []byte
+	Expiration    *time.Time
 }
 
 type OCPResponseBody struct {
@@ -140,6 +140,7 @@ func ConstructOCPRequest(ocpRequestHeader *OCPRequestHeader, ocpRequestBody *OCP
 		ValueLength: ocpRequestBody.ValueLength,
 		ValueType:   ocpRequestBody.ValueType,
 		ValueBytes:  ocpRequestBody.Value,
+		Expiry:      ocpRequestBody.Expiry,
 	}
 }
 
@@ -202,18 +203,21 @@ func ParsePayloadBytes(data []byte) (*OCPRequestBody, *OCPError) {
 	key := string(keyBytes)
 
 	valueLengthBytes := data[index : index+ValueSizeHeaderLengthBytes]
+	valueSize := binary.BigEndian.Uint32(valueLengthBytes)
+	if valueSize > MaxValueSizeBytes {
+		return &OCPRequestBody{}, &OCPError{OcpErrorType: InvalidPayloadOCPError}
+	}
+
 	index += ValueSizeHeaderLengthBytes
 
 	valueTypeBytes := data[index : index+ValueTypeHeaderLengthBytes]
 	index += ValueTypeHeaderLengthBytes
 	valueTypeByte := valueTypeBytes[0]
 
-	valueSize := binary.BigEndian.Uint32(valueLengthBytes)
-	if valueSize > MaxValueSizeBytes {
-		return &OCPRequestBody{}, &OCPError{OcpErrorType: InvalidPayloadOCPError}
-	}
-
 	valueBytes := data[index : index+int(valueSize)]
+
+	expiryTimeBytes := data[index : index+ExpiryTimeBytesSize]
+	expiryTime := binary.BigEndian.Uint64(expiryTimeBytes)
 
 	return &OCPRequestBody{
 		KeyLength:   keySize,
@@ -221,41 +225,6 @@ func ParsePayloadBytes(data []byte) (*OCPRequestBody, *OCPError) {
 		ValueLength: valueSize,
 		ValueType:   valueTypeByte,
 		Value:       valueBytes,
+		Expiry:      int(expiryTime),
 	}, nil
-}
-
-func loadCertificate(certFile string, keyFile string) (tls.Certificate, error) {
-	return tls.LoadX509KeyPair(certFile, keyFile)
-}
-
-const (
-	certFilePath = "server.crt"
-	keyFilePath  = "server.key"
-)
-
-func InitializeQuicListener(port string, config *quic.Config) *quic.Listener {
-	certificate, error := loadCertificate(certFilePath, keyFilePath)
-	if error != nil {
-		panic(error)
-	}
-
-	tlsConfig := &tls.Config{
-		Certificates: []tls.Certificate{
-			certificate,
-		},
-		MinVersion: tls.VersionTLS13,
-		NextProtos: []string{"opc"},
-	}
-
-	listener, err := quic.ListenAddr(
-		port,
-		tlsConfig,
-		config,
-	)
-	if err != nil {
-		slog.Error("Quic listener failed to start", "error", err.Error())
-		panic(err)
-	}
-
-	return listener
 }
