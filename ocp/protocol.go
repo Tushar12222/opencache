@@ -228,3 +228,8 @@ func ParsePayloadBytes(data []byte) (*OCPRequestBody, *OCPError) {
 		Expiry:      int(expiryTime),
 	}, nil
 }
+
+func EncodeOCPRequest(req *OCPRequest) []byte {
+	buf := make([]byte, 37+len(req.Key), len(req.ValueBytes))
+	return buf
+}

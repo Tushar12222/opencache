@@ -63,7 +63,7 @@ func WriteOCPErrorResponse(w *quic.Stream, errCode uint8) {
 }
 
 // nil resBody = only acknowledge else send value
-func WriteOCPResponse(w *quic.Stream, status int, resBody *ocp.OCPResponseBody) {
+func WriteOCPResponse(stream *quic.Stream, status int, resBody *ocp.OCPResponseBody) {
 	var responseBuffer []byte
 
 	if resBody == nil {
@@ -82,7 +82,7 @@ func WriteOCPResponse(w *quic.Stream, status int, resBody *ocp.OCPResponseBody) 
 		appendResponseTypeToBuffer(&responseBuffer, 1)
 	}
 
-	err := json.NewEncoder(w).Encode(responseBuffer)
+	err := json.NewEncoder(stream).Encode(responseBuffer)
 	if err != nil {
 		panic(err)
 	}
