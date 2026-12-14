@@ -13,7 +13,6 @@ import (
 
 	"github.com/Tushar12222/opencache/domain"
 	"github.com/Tushar12222/opencache/ocp"
-	"github.com/Tushar12222/opencache/utils"
 	"github.com/quic-go/quic-go"
 )
 
@@ -122,7 +121,7 @@ func handleStream(stream *quic.Stream, handler *OCPHandler, middlewares []Middle
 	}
 	parsedRequestHeaders, headerErr := ocp.ParseHeaderBytes(headerBuffer)
 	if headerErr != nil {
-		utils.WriteOCPErrorResponse(stream, uint8(headerErr.OcpErrorType))
+		WriteOCPErrorResponse(stream, uint8(headerErr.OcpErrorType))
 		return
 	}
 
@@ -134,7 +133,7 @@ func handleStream(stream *quic.Stream, handler *OCPHandler, middlewares []Middle
 
 	parsedRequestPayload, payloadErr := ocp.ParsePayloadBytes(payloadBuffer)
 	if err != nil {
-		utils.WriteOCPErrorResponse(stream, uint8(payloadErr.OcpErrorType))
+		WriteOCPErrorResponse(stream, uint8(payloadErr.OcpErrorType))
 		return
 	}
 
@@ -142,11 +141,11 @@ func handleStream(stream *quic.Stream, handler *OCPHandler, middlewares []Middle
 
 	ocpResponse, ocpErr := RunMiddlwares(middlewares, stream, handler, request)
 	if ocpErr != nil {
-		utils.WriteOCPErrorResponse(stream, uint8(ocpErr.OcpErrorType))
+		WriteOCPErrorResponse(stream, uint8(ocpErr.OcpErrorType))
 		return
 	}
 
-	utils.WriteOCPResponse(stream, 0, ocpResponse)
+	WriteOCPResponse(stream, 0, ocpResponse)
 
 	err = stream.Close()
 	if err != nil {

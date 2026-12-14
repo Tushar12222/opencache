@@ -144,6 +144,30 @@ func ConstructOCPRequest(ocpRequestHeader *OCPRequestHeader, ocpRequestBody *OCP
 	}
 }
 
+func AppendVersionToBuffer(buf *[]byte) {
+	(*buf) = append((*buf), CurrentVersion)
+}
+
+func AppendStatusToBuffer(buf *[]byte, status uint8) {
+	(*buf) = append((*buf), status)
+}
+
+func AppendErrorCodeToBuffer(buf *[]byte, errorCode uint8) {
+	(*buf) = append((*buf), errorCode)
+}
+
+func AppendResponseTypeToBuffer(buf *[]byte, responseType uint8) {
+	(*buf) = append((*buf), responseType)
+}
+
+func AppendRequestIDToBuffer(buf *[]byte, requestID string) {
+	(*buf) = append((*buf), requestID...)
+}
+
+func AppendCommandToBuffer(buf *[]byte, command uint8) {
+	(*buf) = append((*buf), command)
+}
+
 func ParseHeaderBytes(data []byte) (*OCPRequestHeader, *OCPError) {
 	index := 0
 
@@ -231,5 +255,9 @@ func ParsePayloadBytes(data []byte) (*OCPRequestBody, *OCPError) {
 
 func EncodeOCPRequest(req *OCPRequest) []byte {
 	buf := make([]byte, 37+len(req.Key), len(req.ValueBytes))
+	AppendVersionToBuffer(&buf)
+	AppendRequestIDToBuffer(&buf, req.RequestID)
+	AppendCommandToBuffer(&buf, uint8(req.Command))
+
 	return buf
 }

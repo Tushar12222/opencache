@@ -5,7 +5,6 @@ import (
 	"time"
 
 	"github.com/Tushar12222/opencache/ocp"
-	"github.com/Tushar12222/opencache/utils"
 	"github.com/google/uuid"
 	"github.com/quic-go/quic-go"
 )
@@ -61,7 +60,7 @@ func PanicRecoveryMiddleware(stream *quic.Stream, handler OCPHandler, req *ocp.O
 	defer func() {
 		if err := recover(); err != nil {
 			slog.Error("PANIC RECOVERED", slog.Any("error", err))
-			utils.WriteOCPErrorResponse(stream, uint8(ocp.InternalServerOCPError))
+			WriteOCPErrorResponse(stream, uint8(ocp.InternalServerOCPError))
 		}
 	}()
 	return handler.handleOCPRequest(stream, req)

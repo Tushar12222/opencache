@@ -2,15 +2,12 @@ package utils
 
 import (
 	"context"
-	"encoding/json"
 	"log/slog"
 	"time"
 
 	"github.com/Tushar12222/opencache/domain"
 	"github.com/Tushar12222/opencache/logging"
-	"github.com/Tushar12222/opencache/ocp"
 	"github.com/google/uuid"
-	"github.com/quic-go/quic-go"
 )
 
 func FormatError(err any) error {
@@ -32,60 +29,6 @@ func FormatError(err any) error {
 		e = &domain.InternalServerError{Message: "something went wrong"}
 	}
 	return e
-}
-
-func appendVersionToBuffer(buf *[]byte) {
-	(*buf) = append((*buf), ocp.CurrentVersion)
-}
-
-func appendStatusToBuffer(buf *[]byte, status uint8) {
-	(*buf) = append((*buf), status)
-}
-
-func appendErrorCodeToBuffer(buf *[]byte, errorCode uint8) {
-	(*buf) = append((*buf), errorCode)
-}
-
-func appendResponseTypeToBuffer(buf *[]byte, responseType uint8) {
-	(*buf) = append((*buf), responseType)
-}
-
-func WriteOCPErrorResponse(w *quic.Stream, errCode uint8) {
-	errorBuffer := make([]byte, 3)
-	appendVersionToBuffer(&errorBuffer)
-	appendStatusToBuffer(&errorBuffer, 1)
-	appendErrorCodeToBuffer(&errorBuffer, errCode)
-
-	_, err := w.Write(errorBuffer)
-	if err != nil {
-		panic(err)
-	}
-}
-
-// nil resBody = only acknowledge else send value
-func WriteOCPResponse(stream *quic.Stream, status int, resBody *ocp.OCPResponseBody) {
-	var responseBuffer []byte
-
-	if resBody == nil {
-		responseBuffer = make([]byte, 3)
-	} else {
-		valueLen := len(resBody.ValueBytes)
-		responseBuffer = make([]byte, 8+valueLen)
-	}
-
-	appendVersionToBuffer(&responseBuffer)
-	appendStatusToBuffer(&responseBuffer, 0)
-
-	if resBody == nil {
-		appendResponseTypeToBuffer(&responseBuffer, 0)
-	} else {
-		appendResponseTypeToBuffer(&responseBuffer, 1)
-	}
-
-	err := json.NewEncoder(stream).Encode(responseBuffer)
-	if err != nil {
-		panic(err)
-	}
 }
 
 func GenerateJobID(
