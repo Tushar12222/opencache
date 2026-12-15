@@ -168,6 +168,18 @@ func AppendCommandToBuffer(buf *[]byte, command uint8) {
 	(*buf) = append((*buf), command)
 }
 
+func AppendPayloadSizeToBuffer(buf *[]byte, payloadSize uint16) {
+	var temp [4]byte
+	binary.BigEndian.PutUint32(temp[:], uint32(payloadSize))
+	(*buf) = append((*buf), temp[1:]...)
+}
+
+func AppendKeyLengthToBuffer(buf *[]byte, keylength uint32) {
+	var temp [4]byte
+	binary.BigEndian.PutUint32(temp[:], keylength)
+	(*buf) = append((*buf), temp[1:]...)
+}
+
 func ParseHeaderBytes(data []byte) (*OCPRequestHeader, *OCPError) {
 	index := 0
 
@@ -258,6 +270,8 @@ func EncodeOCPRequest(req *OCPRequest) []byte {
 	AppendVersionToBuffer(&buf)
 	AppendRequestIDToBuffer(&buf, req.RequestID)
 	AppendCommandToBuffer(&buf, uint8(req.Command))
+	AppendPayloadSizeToBuffer(&buf, req.PayloadSize)
+	AppendKeyLengthToBuffer(&buf, req.KeyLength)
 
 	return buf
 }
