@@ -194,6 +194,17 @@ func AppendValueTypeToBuffer(buf *[]byte, valueType uint8) {
 	(*buf) = append((*buf), valueType)
 }
 
+func AppendValueBytesToBuffer(buf *[]byte, valueBytes []byte) {
+	(*buf) = append((*buf), valueBytes...)
+}
+
+func AppendExpiryToBuffer(buf *[]byte, expiry int) {
+	var temp [8]byte
+	binary.BigEndian.PutUint64(temp[:], uint64(expiry))
+
+	(*buf) = append((*buf), temp[:]...)
+}
+
 func ParseHeaderBytes(data []byte) (*OCPRequestHeader, *OCPError) {
 	index := 0
 
@@ -289,6 +300,8 @@ func EncodeOCPRequest(req *OCPRequest) []byte {
 	AppendKeyToBuffer(&buf, req.Key)
 	AppendValueLengthToBuffer(&buf, req.ValueLength)
 	AppendValueTypeToBuffer(&buf, req.ValueType)
+	AppendValueBytesToBuffer(&buf, req.ValueBytes)
+	AppendExpiryToBuffer(&buf, req.Expiry)
 
 	return buf
 }
