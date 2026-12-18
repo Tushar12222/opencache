@@ -112,14 +112,14 @@ func handleConnection(conn *quic.Conn, handler *OCPHandler, middlewares []Middle
 }
 
 func handleStream(stream *quic.Stream, handler *OCPHandler, middlewares []Middleware) {
-	headerBuffer := make([]byte, ocp.TotalHeaderLengthBytes)
+	headerBuffer := make([]byte, ocp.TotalRequestHeaderLengthBytes)
 
 	_, err := io.ReadFull(stream, headerBuffer)
 	if err != nil {
 		// Handle incomplete header or stream error
 		return
 	}
-	parsedRequestHeaders, headerErr := ocp.ParseHeaderBytes(headerBuffer)
+	parsedRequestHeaders, headerErr := ocp.ParseRequestHeaderBytes(headerBuffer)
 	if headerErr != nil {
 		WriteOCPErrorResponse(stream, uint8(headerErr.OcpErrorType))
 		return
@@ -131,7 +131,7 @@ func handleStream(stream *quic.Stream, handler *OCPHandler, middlewares []Middle
 		return
 	}
 
-	parsedRequestPayload, payloadErr := ocp.ParsePayloadBytes(payloadBuffer)
+	parsedRequestPayload, payloadErr := ocp.ParseRequestPayloadBytes(payloadBuffer)
 	if err != nil {
 		WriteOCPErrorResponse(stream, uint8(payloadErr.OcpErrorType))
 		return

@@ -10,15 +10,18 @@ import (
 )
 
 const (
-	VersionHeaderLengthBytes     int = 1
-	PayloadSizeHeaderLengthBytes int = 3
-	CommandHeaderLengthBytes     int = 1
-	TotalHeaderLengthBytes       int = VersionHeaderLengthBytes + PayloadSizeHeaderLengthBytes + CommandHeaderLengthBytes
-	KeySizeHeaderLengthBytes     int = 3
-	ValueSizeHeaderLengthBytes   int = 4
-	ValueTypeHeaderLengthBytes   int = 1
-	RequestIdBytesSize           int = 16
-	ExpiryTimeBytesSize          int = 8
+	VersionHeaderLengthBytes       int = 1
+	PayloadSizeHeaderLengthBytes   int = 3
+	CommandHeaderLengthBytes       int = 1
+	StatusSizeHeaderLengthBytes    int = 1
+	ResponseTypeLengthBytes        int = 1
+	TotalRequestHeaderLengthBytes  int = VersionHeaderLengthBytes + PayloadSizeHeaderLengthBytes + CommandHeaderLengthBytes
+	TotalResponseHeaderLengthBytes int = VersionHeaderLengthBytes + StatusSizeHeaderLengthBytes + ResponseTypeLengthBytes
+	KeySizeHeaderLengthBytes       int = 3
+	ValueSizeHeaderLengthBytes     int = 4
+	ValueTypeHeaderLengthBytes     int = 1
+	RequestIdBytesSize             int = 16
+	ExpiryTimeBytesSize            int = 8
 )
 
 const (
@@ -66,6 +69,12 @@ type OCPRequest struct {
 	ValueType   byte
 	ValueBytes  []byte
 	Expiry      int
+}
+
+type OCPResponseHeader struct {
+	Version      uint8
+	Status       uint8
+	ResponseType uint8
 }
 
 type OCPResponse struct {
@@ -205,7 +214,7 @@ func AppendExpiryToBuffer(buf *[]byte, expiry int) {
 	(*buf) = append((*buf), temp[:]...)
 }
 
-func ParseHeaderBytes(data []byte) (*OCPRequestHeader, *OCPError) {
+func ParseRequestHeaderBytes(data []byte) (*OCPRequestHeader, *OCPError) {
 	index := 0
 
 	versionBytes := data[index : index+VersionHeaderLengthBytes]
@@ -250,7 +259,7 @@ func ParseHeaderBytes(data []byte) (*OCPRequestHeader, *OCPError) {
 	}, nil
 }
 
-func ParsePayloadBytes(data []byte) (*OCPRequestBody, *OCPError) {
+func ParseRequestPayloadBytes(data []byte) (*OCPRequestBody, *OCPError) {
 	index := 0
 	keyLengthBytes := data[index : index+KeySizeHeaderLengthBytes]
 	keySize := uint32(binary.BigEndian.Uint16(keyLengthBytes))
@@ -305,3 +314,5 @@ func EncodeOCPRequest(req *OCPRequest) []byte {
 
 	return buf
 }
+
+func ParseResponseHeaderBytes()

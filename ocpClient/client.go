@@ -6,6 +6,7 @@ import (
 	"crypto/tls"
 	"crypto/x509"
 	"fmt"
+	"log/slog"
 	"os"
 	"strconv"
 	"time"
@@ -70,7 +71,7 @@ func (client *Client) SendRequest(req ocp.OCPRequest) {
 	}
 	defer conn.CloseWithError(0, "client finished")
 
-	fmt.Println("Connected to QUIC server")
+	slog.Info("Connected to QUIC server")
 
 	stream, err := conn.OpenStreamSync(ctx)
 	if err != nil {
@@ -78,10 +79,10 @@ func (client *Client) SendRequest(req ocp.OCPRequest) {
 	}
 	defer stream.Close()
 
-	_, err = stream.Write([]byte("Hello from OCP client"))
+	_, err = stream.Write(ocp.EncodeOCPRequest(&req))
 	if err != nil {
 		panic(err)
 	}
 
-	fmt.Println("Message sent")
+	slog.Info("Message sent")
 }
