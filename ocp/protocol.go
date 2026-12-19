@@ -214,6 +214,9 @@ func AppendExpiryToBuffer(buf *[]byte, expiry int) {
 	(*buf) = append((*buf), temp[:]...)
 }
 
+func ParseResponseHeaderBytes(data []byte) (*OCPResponseHeader, *OCPError) {}
+func ParseResponseBodyBytes(data []byte) (*OCPResponseBody, *OCPError)     {}
+
 func ParseRequestHeaderBytes(data []byte) (*OCPRequestHeader, *OCPError) {
 	index := 0
 
@@ -314,5 +317,3 @@ func EncodeOCPRequest(req *OCPRequest) []byte {
 
 	return buf
 }
-
-func ParseResponseHeaderBytes()

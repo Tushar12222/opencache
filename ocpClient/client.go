@@ -6,11 +6,13 @@ import (
 	"crypto/tls"
 	"crypto/x509"
 	"fmt"
+	"io"
 	"log/slog"
 	"os"
 	"strconv"
 	"time"
 
+	"github.com/Tushar12222/opencache/api"
 	"github.com/Tushar12222/opencache/ocp"
 	"github.com/quic-go/quic-go"
 )
@@ -82,6 +84,20 @@ func (client *Client) SendRequest(req ocp.OCPRequest) {
 	_, err = stream.Write(ocp.EncodeOCPRequest(&req))
 	if err != nil {
 		panic(err)
+	}
+
+	responseHeaderBytes := make([]byte, ocp.TotalResponseHeaderLengthBytes)
+
+	_, err = io.ReadFull(stream, responseHeaderBytes)
+	if err != nil {
+		api.WriteOCPErrorResponse(stream, uint8(ocp.InternalServerOCPError))
+		return
+	}
+
+	ocpResponseHeader, headerErr := ocp.ParseResponseHeaderBytes(responseHeaderBytes)
+	if headerErr != nil {
+		api.WriteOCPErrorResponse(stream, uint8(headerErr.OcpErrorType))
+		return
 	}
 
 	slog.Info("Message sent")
