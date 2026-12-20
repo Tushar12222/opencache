@@ -8,9 +8,10 @@ import (
 )
 
 func WriteOCPErrorResponse(w *quic.Stream, errCode uint8) {
-	errorBuffer := make([]byte, 0, 3)
+	errorBuffer := make([]byte, 0, 5)
 	ocp.AppendVersionToBuffer(&errorBuffer)
-	ocp.AppendStatusToBuffer(&errorBuffer, 1)
+	ocp.AppendStatusToBuffer(&errorBuffer, 2)
+	ocp.AppendPayloadSizeToBuffer(&errorBuffer)
 	ocp.AppendErrorCodeToBuffer(&errorBuffer, errCode)
 
 	_, err := w.Write(errorBuffer)
@@ -24,10 +25,10 @@ func WriteOCPResponse(stream *quic.Stream, status int, resBody *ocp.OCPResponseB
 	var responseBuffer []byte
 
 	if resBody == nil {
-		responseBuffer = make([]byte, 0, 3)
+		responseBuffer = make([]byte, 0, 5)
 	} else {
 		valueLen := len(resBody.ValueBytes)
-		responseBuffer = make([]byte, 0, 8+valueLen)
+		responseBuffer = make([]byte, 0, 18+valueLen)
 	}
 
 	ocp.AppendVersionToBuffer(&responseBuffer)
@@ -38,6 +39,8 @@ func WriteOCPResponse(stream *quic.Stream, status int, resBody *ocp.OCPResponseB
 	} else {
 		ocp.AppendResponseTypeToBuffer(&responseBuffer, 1)
 	}
+
+	ocp.AppendPayloadSizeToBuffer(&responseBuffer)
 
 	err := json.NewEncoder(stream).Encode(responseBuffer)
 	if err != nil {

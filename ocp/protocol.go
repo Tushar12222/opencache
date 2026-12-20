@@ -75,12 +75,14 @@ type OCPResponseHeader struct {
 	Version      uint8
 	Status       uint8
 	ResponseType uint8
+	PayloadSize  uint16
 }
 
 type OCPResponse struct {
 	Version       uint8
 	Status        uint8
 	ResponseType  uint8
+	PayloadSize   uint16
 	ValueType     byte
 	ValueLength   uint32
 	Value         []byte
