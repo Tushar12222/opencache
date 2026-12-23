@@ -54,6 +54,10 @@ func WriteOCPResponse(stream *quic.Stream, status int, resBody *ocp.OCPResponseB
 	}
 
 	ocp.AppendPayloadSizeToBuffer(&responseBuffer, calculateResponseBodySize(resBody))
+	ocp.AppendValueTypeToBuffer(&responseBuffer, resBody.ValueType)
+	ocp.AppendValueLengthToBuffer(&responseBuffer, resBody.ValueLength)
+	ocp.AppendValueBytesToBuffer(&responseBuffer, resBody.ValueBytes)
+	ocp.AppendExpiryToBuffer(&responseBuffer, int(resBody.Expiration.Unix()))
 
 	err := json.NewEncoder(stream).Encode(responseBuffer)
 	if err != nil {

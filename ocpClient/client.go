@@ -100,5 +100,12 @@ func (client *Client) SendRequest(req ocp.OCPRequest) {
 		return
 	}
 
+	responseBodyBytes := make([]byte, ocpResponseHeader.PayloadSize)
+	ocpResponseBody, bodyErr := ocp.ParseResponseBodyBytes(responseBodyBytes)
+	if bodyErr != nil {
+		api.WriteOCPErrorResponse(stream, uint8(bodyErr.OcpErrorType))
+		return
+	}
+
 	slog.Info("Message sent")
 }
