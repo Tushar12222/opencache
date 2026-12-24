@@ -55,7 +55,7 @@ func getServerAddress(ip string, port int) string {
 	return fmt.Sprintf("%s:%s", ip, portNumber)
 }
 
-func (client *Client) SendRequest(req ocp.OCPRequest) {
+func (client *Client) SendRequest(req ocp.OCPRequest) (*ocp.OCPResponse, *ocp.OCPError) {
 	ctx, cancel := context.WithTimeout(
 		context.Background(),
 		5*time.Second,
@@ -90,22 +90,23 @@ func (client *Client) SendRequest(req ocp.OCPRequest) {
 
 	_, err = io.ReadFull(stream, responseHeaderBytes)
 	if err != nil {
-		api.WriteOCPErrorResponse(stream, uint8(ocp.InternalServerOCPError))
-		return
+		return &ocp.OCPResponse{}, &ocp.OCPError{OcpErrorType: ocp.InternalServerOCPError}
 	}
 
 	ocpResponseHeader, headerErr := ocp.ParseResponseHeaderBytes(responseHeaderBytes)
 	if headerErr != nil {
 		api.WriteOCPErrorResponse(stream, uint8(headerErr.OcpErrorType))
-		return
+		return &ocp.OCPResponse{}, headerErr
 	}
 
 	responseBodyBytes := make([]byte, ocpResponseHeader.PayloadSize)
 	ocpResponseBody, bodyErr := ocp.ParseResponseBodyBytes(responseBodyBytes)
 	if bodyErr != nil {
 		api.WriteOCPErrorResponse(stream, uint8(bodyErr.OcpErrorType))
-		return
+		return &ocp.OCPResponse{}, bodyErr
 	}
 
-	slog.Info("Message sent")
+	ocpResponse := ocp.ConstructOCPResponse(ocpResponseHeader, ocpResponseBody)
+
+	return ocpResponse, nil
 }

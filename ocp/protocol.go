@@ -79,17 +79,14 @@ type OCPResponseHeader struct {
 }
 
 type OCPResponse struct {
-	Version       uint8
-	Status        uint8
-	ResponseType  uint8
-	PayloadSize   uint16
-	ValueType     byte
-	ValueLength   uint32
-	Value         []byte
-	ErrorCode     uint8
-	MessageLength uint32
-	Message       []byte
-	Expiration    *time.Time
+	Version      uint8
+	Status       uint8
+	ResponseType uint8
+	PayloadSize  uint16
+	ValueType    byte
+	ValueLength  uint32
+	ValueBytes   []byte
+	Expiration   *time.Time
 }
 
 type OCPResponseBody struct {
@@ -152,6 +149,19 @@ func ConstructOCPRequest(ocpRequestHeader *OCPRequestHeader, ocpRequestBody *OCP
 		ValueType:   ocpRequestBody.ValueType,
 		ValueBytes:  ocpRequestBody.Value,
 		Expiry:      ocpRequestBody.Expiry,
+	}
+}
+
+func ConstructOCPResponse(ocpResponseHeader *OCPResponseHeader, ocpResponseBody *OCPResponseBody) *OCPResponse {
+	return &OCPResponse{
+		Version:      ocpResponseHeader.Version,
+		Status:       ocpResponseHeader.Status,
+		ResponseType: ocpResponseHeader.ResponseType,
+		PayloadSize:  ocpResponseHeader.PayloadSize,
+		ValueType:    ocpResponseBody.ValueType,
+		ValueLength:  ocpResponseBody.ValueLength,
+		ValueBytes:   ocpResponseBody.ValueBytes,
+		Expiration:   ocpResponseBody.Expiration,
 	}
 }
 
