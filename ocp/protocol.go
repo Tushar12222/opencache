@@ -22,6 +22,7 @@ const (
 	ValueTypeHeaderLengthBytes     int = 1
 	RequestIdBytesSize             int = 16
 	ExpiryTimeBytesSize            int = 8
+	StatusHeaderLengthBytes        int = 1
 )
 
 const (
@@ -227,7 +228,29 @@ func AppendExpiryToBuffer(buf *[]byte, expiry int) {
 }
 
 func ParseResponseHeaderBytes(data []byte) (*OCPResponseHeader, *OCPError) {
-	return nil, nil
+	index := 0
+
+	versionBytes := data[index : index+VersionHeaderLengthBytes]
+	versionByte := versionBytes[0]
+	index = index + VersionHeaderLengthBytes
+
+	statusBytes := data[index : index+StatusHeaderLengthBytes]
+	statusByte := statusBytes[0]
+	index = index + StatusHeaderLengthBytes
+
+	responseTypeBytes := data[index : index+ResponseTypeLengthBytes]
+	responseTypeByte := responseTypeBytes[0]
+	index = index + ResponseTypeLengthBytes
+
+	payloadSizeBytes := data[index : index+PayloadSizeHeaderLengthBytes]
+	payloadSize := binary.BigEndian.Uint32(payloadSizeBytes)
+
+	return &OCPResponseHeader{
+		Version:      versionByte,
+		Status:       statusByte,
+		ResponseType: responseTypeByte,
+		PayloadSize:  uint16(payloadSize),
+	}, nil
 }
 
 func ParseResponseBodyBytes(data []byte) (*OCPResponseBody, *OCPError) {
