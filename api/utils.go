@@ -25,10 +25,7 @@ func calculateResponseBodySize(resBody *ocp.OCPResponseBody) uint16 {
 	totalSize += 1
 	totalSize += 4
 	totalSize += len(resBody.ValueBytes)
-
-	if resBody.Expiration != nil {
-		totalSize += 8
-	}
+	totalSize += 4
 
 	return uint16(totalSize)
 }
@@ -57,7 +54,7 @@ func WriteOCPResponse(stream *quic.Stream, status int, resBody *ocp.OCPResponseB
 	ocp.AppendValueTypeToBuffer(&responseBuffer, resBody.ValueType)
 	ocp.AppendValueLengthToBuffer(&responseBuffer, resBody.ValueLength)
 	ocp.AppendValueBytesToBuffer(&responseBuffer, resBody.ValueBytes)
-	ocp.AppendExpiryToBuffer(&responseBuffer, int(resBody.Expiration.Unix()))
+	ocp.AppendExpiryToBuffer(&responseBuffer, int(resBody.Expiration))
 
 	err := json.NewEncoder(stream).Encode(responseBuffer)
 	if err != nil {

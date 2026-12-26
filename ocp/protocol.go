@@ -3,7 +3,6 @@ package ocp
 import (
 	"encoding/binary"
 	"errors"
-	"time"
 
 	"github.com/Tushar12222/opencache/domain"
 	"github.com/google/uuid"
@@ -87,14 +86,14 @@ type OCPResponse struct {
 	ValueType    byte
 	ValueLength  uint32
 	ValueBytes   []byte
-	Expiration   *time.Time
+	Expiration   int64
 }
 
 type OCPResponseBody struct {
 	ValueType   byte
 	ValueLength uint32
 	ValueBytes  []byte
-	Expiration  *time.Time
+	Expiration  int64
 }
 
 func ParseErrorToOCPError(err error) OCPError {
@@ -109,7 +108,7 @@ func ParseErrorToOCPError(err error) OCPError {
 	return OCPError{OcpErrorType: InternalServerOCPError}
 }
 
-func ToOCPResponseBody(valueType byte, valueLength uint32, valueBytes []byte, expiration *time.Time) (*OCPResponseBody, *OCPError) {
+func ToOCPResponseBody(valueType byte, valueLength uint32, valueBytes []byte, expiration int64) (*OCPResponseBody, *OCPError) {
 	l := uint32(len(valueBytes))
 
 	if l > valueLength {
@@ -254,7 +253,30 @@ func ParseResponseHeaderBytes(data []byte) (*OCPResponseHeader, *OCPError) {
 }
 
 func ParseResponseBodyBytes(data []byte) (*OCPResponseBody, *OCPError) {
-	return nil, nil
+	index := 0
+
+	valueLengthBytes := data[index : index+ValueSizeHeaderLengthBytes]
+	valueSize := binary.BigEndian.Uint32(valueLengthBytes)
+	if valueSize > MaxValueSizeBytes {
+		return &OCPResponseBody{}, &OCPError{OcpErrorType: InvalidPayloadOCPError}
+	}
+
+	index += ValueSizeHeaderLengthBytes
+
+	valueTypeBytes := data[index : index+ValueTypeHeaderLengthBytes]
+	index += ValueTypeHeaderLengthBytes
+	valueTypeByte := valueTypeBytes[0]
+
+	valueBytes := data[index : index+int(valueSize)]
+
+	expiryTimeBytes := data[index : index+ExpiryTimeBytesSize]
+	expiryTime := binary.BigEndian.Uint64(expiryTimeBytes)
+	return &OCPResponseBody{
+		ValueType:   valueTypeByte,
+		ValueLength: valueSize,
+		ValueBytes:  valueBytes,
+		Expiration:  int64(expiryTime),
+	}, nil
 }
 
 func ParseRequestHeaderBytes(data []byte) (*OCPRequestHeader, *OCPError) {
