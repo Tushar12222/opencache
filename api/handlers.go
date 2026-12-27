@@ -35,7 +35,7 @@ func (handler *OCPHandler) handleOCPKeyExists(w *quic.Stream, r *ocp.OCPRequest)
 		valueBytes = []byte{0x00}
 	}
 
-	existsResponseBody, err := ocp.ToOCPResponseBody(1, 1, valueBytes, nil)
+	existsResponseBody, err := ocp.ToOCPResponseBody(1, 1, valueBytes, 0)
 	if err != nil {
 		return &ocp.OCPResponseBody{}, err
 	}
@@ -56,7 +56,7 @@ func (handler *OCPHandler) handleOCPGetKey(w *quic.Stream, r *ocp.OCPRequest) (*
 	}
 
 	if expiration == nil {
-		getResponseBody, err := ocp.ToOCPResponseBody(valueType, uint32(len(valueBytes)), valueBytes, nil)
+		getResponseBody, err := ocp.ToOCPResponseBody(valueType, uint32(len(valueBytes)), valueBytes, 0)
 		if err != nil {
 			return &ocp.OCPResponseBody{}, err
 		}
@@ -64,7 +64,7 @@ func (handler *OCPHandler) handleOCPGetKey(w *quic.Stream, r *ocp.OCPRequest) (*
 		return getResponseBody, nil
 	}
 
-	getResponseBody, error := ocp.ToOCPResponseBody(valueType, uint32(len(valueBytes)), valueBytes, expiration)
+	getResponseBody, error := ocp.ToOCPResponseBody(valueType, uint32(len(valueBytes)), valueBytes, expiration.Unix())
 	if error != nil {
 		return &ocp.OCPResponseBody{}, err
 	}

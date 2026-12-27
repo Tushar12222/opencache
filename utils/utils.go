@@ -7,6 +7,7 @@ import (
 
 	"github.com/Tushar12222/opencache/domain"
 	"github.com/Tushar12222/opencache/logging"
+	"github.com/Tushar12222/opencache/ocp"
 	"github.com/google/uuid"
 )
 
@@ -63,5 +64,20 @@ func RemoveDeadKeysThread(cache *domain.Cache, context context.Context) {
 			}
 
 		}
+	}
+}
+
+func TerminalRequestInput() *ocp.OCPRequest {
+	return &ocp.OCPRequest{
+		Version:     1,
+		RequestID:   "",
+		Command:     1,
+		PayloadSize: 22,
+		KeyLength:   22,
+		Key:         "",
+		ValueLength: 22,
+		ValueType:   1,
+		ValueBytes:  []byte{},
+		Expiry:      0,
 	}
 }
