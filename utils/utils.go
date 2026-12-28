@@ -68,16 +68,22 @@ func RemoveDeadKeysThread(cache *domain.Cache, context context.Context) {
 }
 
 func TerminalRequestInput() *ocp.OCPRequest {
+	var requestID string
+	var command uint8
+	var key string
+	var valueType uint8
+	var valueBytes string
+	var expiry int
 	return &ocp.OCPRequest{
-		Version:     1,
-		RequestID:   "",
-		Command:     1,
+		Version:     ocp.CurrentVersion,
+		RequestID:   requestID,
+		Command:     ocp.Command(command),
 		PayloadSize: 22,
 		KeyLength:   22,
-		Key:         "",
+		Key:         key,
 		ValueLength: 22,
-		ValueType:   1,
-		ValueBytes:  []byte{},
-		Expiry:      0,
+		ValueType:   valueType,
+		ValueBytes:  []byte(valueBytes),
+		Expiry:      expiry,
 	}
 }
