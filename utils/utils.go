@@ -2,6 +2,8 @@ package utils
 
 import (
 	"context"
+	"encoding/base64"
+	"fmt"
 	"log/slog"
 	"time"
 
@@ -72,8 +74,46 @@ func TerminalRequestInput() *ocp.OCPRequest {
 	var command uint8
 	var key string
 	var valueType uint8
-	var valueBytes string
+	var valueBytesString string
 	var expiry int
+
+	_, err := fmt.Scan(requestID)
+	if err != nil {
+		slog.Error("Input error", slog.String("requestID", err.Error()))
+		return nil
+	}
+	_, err = fmt.Scan(command)
+	if err != nil {
+		slog.Error("Input error", slog.String("command", err.Error()))
+		return nil
+	}
+	_, err = fmt.Scan(key)
+	if err != nil {
+		slog.Error("Input error", slog.String("key", err.Error()))
+		return nil
+	}
+	_, err = fmt.Scan(valueType)
+	if err != nil {
+		slog.Error("Input error", slog.String("valueType", err.Error()))
+		return nil
+	}
+	_, err = fmt.Scan(valueBytesString)
+	if err != nil {
+		slog.Error("Input error", slog.String("valueBytes", err.Error()))
+		return nil
+	}
+	_, err = fmt.Scan(expiry)
+	if err != nil {
+		slog.Error("Input error", slog.String("expiry", err.Error()))
+		return nil
+	}
+
+	valueBytes, err := base64.StdEncoding.DecodeString(valueBytesString)
+	if err != nil {
+		slog.Error("Parsing Error", slog.String("valueBytesString", err.Error()))
+		return nil
+	}
+
 	return &ocp.OCPRequest{
 		Version:     ocp.CurrentVersion,
 		RequestID:   requestID,
