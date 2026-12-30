@@ -6,7 +6,6 @@ import (
 
 	"github.com/Tushar12222/opencache/api"
 	"github.com/Tushar12222/opencache/logging"
-	"github.com/Tushar12222/opencache/ocp"
 	"github.com/Tushar12222/opencache/utils"
 )
 
@@ -17,7 +16,7 @@ func main() {
 	handler := logging.InitProductionLogger()
 	defer handler.Shutdown()
 
-	quicListener := ocp.InitializeQuicListener(":"+strconv.Itoa(api.ServerPort), nil)
+	quicListener := api.InitializeQuicListener(":"+strconv.Itoa(api.ServerPort), nil)
 	quicHandler := api.NewOCPHandler()
 	api.StartCronJob(quicHandler.Service.Cache, api.GetGlobalContext(), utils.RemoveDeadKeysThread)
 

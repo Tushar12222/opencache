@@ -1,10 +1,12 @@
-// Package ocpclient used to send requests to ocp over quic
-package ocpclient
+//go:build ignore
+
+package main
 
 import (
 	"context"
 	"crypto/tls"
 	"crypto/x509"
+	"encoding/base64"
 	"fmt"
 	"io"
 	"log/slog"
@@ -18,14 +20,14 @@ import (
 )
 
 type Client struct {
-	ip   string
-	port int
+	destinationIP   string
+	destinationPort int
 }
 
 func NewClient(ip string, port int) *Client {
 	return &Client{
-		ip:   ip,
-		port: port,
+		destinationIP:   ip,
+		destinationPort: port,
 	}
 }
 
@@ -55,7 +57,66 @@ func getServerAddress(ip string, port int) string {
 	return fmt.Sprintf("%s:%s", ip, portNumber)
 }
 
-func (client *Client) SendRequest(req ocp.OCPRequest) (*ocp.OCPResponse, *ocp.OCPError) {
+func TerminalRequestInput() *ocp.OCPRequest {
+	var requestID string
+	var command uint8
+	var key string
+	var valueType uint8
+	var valueBytesString string
+	var expiry int
+
+	_, err := fmt.Scan(requestID)
+	if err != nil {
+		slog.Error("Input error", slog.String("requestID", err.Error()))
+		return nil
+	}
+	_, err = fmt.Scan(command)
+	if err != nil {
+		slog.Error("Input error", slog.String("command", err.Error()))
+		return nil
+	}
+	_, err = fmt.Scan(key)
+	if err != nil {
+		slog.Error("Input error", slog.String("key", err.Error()))
+		return nil
+	}
+	_, err = fmt.Scan(valueType)
+	if err != nil {
+		slog.Error("Input error", slog.String("valueType", err.Error()))
+		return nil
+	}
+	_, err = fmt.Scan(valueBytesString)
+	if err != nil {
+		slog.Error("Input error", slog.String("valueBytes", err.Error()))
+		return nil
+	}
+	_, err = fmt.Scan(expiry)
+	if err != nil {
+		slog.Error("Input error", slog.String("expiry", err.Error()))
+		return nil
+	}
+
+	valueBytes, err := base64.StdEncoding.DecodeString(valueBytesString)
+	if err != nil {
+		slog.Error("Parsing Error", slog.String("valueBytesString", err.Error()))
+		return nil
+	}
+
+	return &ocp.OCPRequest{
+		Version:     ocp.CurrentVersion,
+		RequestID:   requestID,
+		Command:     ocp.Command(command),
+		PayloadSize: 22,
+		KeyLength:   22,
+		Key:         key,
+		ValueLength: 22,
+		ValueType:   valueType,
+		ValueBytes:  []byte(valueBytes),
+		Expiry:      expiry,
+	}
+}
+
+func (client *Client) SendRequest(req *ocp.OCPRequest) (*ocp.OCPResponse, *ocp.OCPError) {
 	ctx, cancel := context.WithTimeout(
 		context.Background(),
 		5*time.Second,
@@ -64,7 +125,7 @@ func (client *Client) SendRequest(req ocp.OCPRequest) (*ocp.OCPResponse, *ocp.OC
 
 	conn, err := quic.DialAddr(
 		ctx,
-		getServerAddress(client.ip, int(client.port)),
+		getServerAddress(client.destinationIP, int(client.destinationPort)),
 		getTLSConfig(),
 		nil,
 	)
@@ -81,7 +142,7 @@ func (client *Client) SendRequest(req ocp.OCPRequest) (*ocp.OCPResponse, *ocp.OC
 	}
 	defer stream.Close()
 
-	_, err = stream.Write(ocp.EncodeOCPRequest(&req))
+	_, err = stream.Write(ocp.EncodeOCPRequest(req))
 	if err != nil {
 		panic(err)
 	}
@@ -109,4 +170,16 @@ func (client *Client) SendRequest(req ocp.OCPRequest) (*ocp.OCPResponse, *ocp.OC
 	ocpResponse := ocp.ConstructOCPResponse(ocpResponseHeader, ocpResponseBody)
 
 	return ocpResponse, nil
+}
+
+func main() {
+	ocpRequest := TerminalRequestInput()
+	ocpClient := NewClient("", 220)
+
+	ocpResponse, err := ocpClient.SendRequest(ocpRequest)
+	if err != nil {
+		slog.Error("Error", slog.Uint64("ocpError", uint64(err.OcpErrorType)))
+	}
+
+	slog.Info("Received response", slog.Any("ocpResponse", *ocpResponse))
 }
