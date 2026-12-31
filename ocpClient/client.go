@@ -16,6 +16,7 @@ import (
 
 	"github.com/Tushar12222/opencache/api"
 	"github.com/Tushar12222/opencache/ocp"
+	"github.com/google/uuid"
 	"github.com/quic-go/quic-go"
 )
 
@@ -65,41 +66,63 @@ func TerminalRequestInput() *ocp.OCPRequest {
 	var valueBytesString string
 	var expiry int
 
-	_, err := fmt.Scan(requestID)
+	slog.Info("Enter requestID")
+	_, err := fmt.Scan(&requestID)
 	if err != nil {
 		slog.Error("Input error", slog.String("requestID", err.Error()))
-		return nil
+		os.Exit(1)
 	}
-	_, err = fmt.Scan(command)
+
+	id, err := uuid.Parse(requestID)
+	if err != nil {
+		slog.Error("Input error", slog.String("requestID", err.Error()))
+		os.Exit(1)
+	}
+
+	if id.Version() != 7 {
+		slog.Error("Invalid input type", slog.String("requestID", err.Error()))
+		os.Exit(1)
+	}
+
+	slog.Info("Enter command no")
+	_, err = fmt.Scan(&command)
 	if err != nil {
 		slog.Error("Input error", slog.String("command", err.Error()))
-		return nil
+		os.Exit(1)
 	}
-	_, err = fmt.Scan(key)
+
+	slog.Info("Enter key")
+	_, err = fmt.Scan(&key)
 	if err != nil {
 		slog.Error("Input error", slog.String("key", err.Error()))
-		return nil
+		os.Exit(1)
 	}
-	_, err = fmt.Scan(valueType)
+
+	slog.Info("Enter valueType")
+	_, err = fmt.Scan(&valueType)
 	if err != nil {
 		slog.Error("Input error", slog.String("valueType", err.Error()))
-		return nil
+		os.Exit(1)
 	}
-	_, err = fmt.Scan(valueBytesString)
+
+	slog.Info("Enter valueBytesString")
+	_, err = fmt.Scan(&valueBytesString)
 	if err != nil {
 		slog.Error("Input error", slog.String("valueBytes", err.Error()))
-		return nil
+		os.Exit(1)
 	}
-	_, err = fmt.Scan(expiry)
+
+	slog.Info("Enter expiry")
+	_, err = fmt.Scan(&expiry)
 	if err != nil {
 		slog.Error("Input error", slog.String("expiry", err.Error()))
-		return nil
+		os.Exit(1)
 	}
 
 	valueBytes, err := base64.StdEncoding.DecodeString(valueBytesString)
 	if err != nil {
 		slog.Error("Parsing Error", slog.String("valueBytesString", err.Error()))
-		return nil
+		os.Exit(1)
 	}
 
 	return &ocp.OCPRequest{
