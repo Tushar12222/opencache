@@ -139,6 +139,30 @@ func TerminalRequestInput() *ocp.OCPRequest {
 	}
 }
 
+func TerminalDestinationServerInput() *Client {
+	var destinationIP string
+	var destinationPort int
+
+	slog.Info("Enter destination IP")
+	_, err := fmt.Scan(destinationIP)
+	if err != nil {
+		slog.Error("Input error", slog.String("destinationIP", err.Error()))
+		os.Exit(1)
+	}
+
+	slog.Info("Enter destinationPort")
+	_, err = fmt.Scan(destinationPort)
+	if err != nil {
+		slog.Error("Input error", slog.String("destinationPort", err.Error()))
+		os.Exit(1)
+	}
+
+	return &Client{
+		destinationIP:   destinationIP,
+		destinationPort: destinationPort,
+	}
+}
+
 func (client *Client) SendRequest(req *ocp.OCPRequest) (*ocp.OCPResponse, *ocp.OCPError) {
 	ctx, cancel := context.WithTimeout(
 		context.Background(),
@@ -197,7 +221,7 @@ func (client *Client) SendRequest(req *ocp.OCPRequest) (*ocp.OCPResponse, *ocp.O
 
 func main() {
 	ocpRequest := TerminalRequestInput()
-	ocpClient := NewClient("", 220)
+	ocpClient := TerminalDestinationServerInput()
 
 	ocpResponse, err := ocpClient.SendRequest(ocpRequest)
 	if err != nil {
